@@ -50,6 +50,8 @@ jobs:
         run: |
           python scripts/capture_ui.py captures --theme clair
           python scripts/capture_ui.py captures --theme sombre
+          python scripts/capture_ui.py captures --theme clair --taille 1024x768
+          python scripts/capture_ui.py captures --theme sombre --taille 1366x768
 
       - name: Publier les captures et résultats
         if: always()

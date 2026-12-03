@@ -73,6 +73,7 @@ class DesktopRuntime(QObject):
         self.window.resultSaveRequested.connect(self._save_manual_result)
         self.window.correctionsSaveRequested.connect(self._save_corrections)
         self.window.enrollRequested.connect(self._enroll_speaker)
+        self.window.rediarizeRequested.connect(self._rediarize)
         self.window.pyannoteDownloadRequested.connect(self._download_pyannote)
         self.window.profileRemoveRequested.connect(self._remove_profile)
         self.window.settingsResetRequested.connect(self._refresh_settings)
@@ -217,10 +218,14 @@ class DesktopRuntime(QObject):
                 self.window.set_state("ready", "Transcription annulée")
             elif kind == "job_failed" and job:
                 self.window.update_job(job_id, status="Erreur")
-                self.window.show_error(job_id, str(event.get("error", "Erreur inconnue")))
+                self.window.show_error(
+                    job_id, str(event.get("error", "Erreur inconnue")), technical=str(event.get("traceback") or "")
+                )
                 self._refresh_history()
             elif kind == "worker_failed":
-                self.window.show_error("", str(event.get("error", "Le worker n'a pas démarré")))
+                self.window.show_error(
+                    "", str(event.get("error", "Le worker n'a pas démarré")), technical=str(event.get("traceback") or "")
+                )
 
     def _remove(self, item_id: str) -> None:
         if item_id in self.controller.pending:
@@ -270,6 +275,16 @@ class DesktopRuntime(QObject):
             title=job.spec.source.name,
             source=str(result.get("source") or job.spec.source),
         )
+        self.window.review_editor.set_rediarize_state(*self.controller.can_rediarize(job_id))
+
+    def _rediarize(self, job_id: str, speaker_count: object) -> None:
+        try:
+            self.controller.rediarize(job_id, speaker_count=int(speaker_count) if speaker_count else None)
+        except Exception as exc:
+            QMessageBox.warning(self.window, "Séparation des voix", str(exc))
+            return
+        self.window.review_editor.set_rediarize_state(False, "Séparation des voix en cours…")
+        self.window.set_page("Transcrire")
 
     def _save_corrections(self, job_id: str, segments: list, speaker_names: dict) -> None:
         try:

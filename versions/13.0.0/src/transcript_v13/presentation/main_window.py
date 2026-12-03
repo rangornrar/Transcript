@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QCheckBox,
     QComboBox,
     QFrame,
@@ -34,6 +35,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__
+from ..application.errors import explain_error
 from . import icons
 from .review_editor import ReviewEditor
 from .theme import COLORS, SIDEBAR
@@ -91,12 +93,16 @@ class MainWindow(QMainWindow):
     pyannoteDownloadRequested = Signal(str)
     profileRemoveRequested = Signal(str)
     legacyImportRequested = Signal()
+    rediarizeRequested = Signal(str, object)
 
     def __init__(self, *, demo: bool = False, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Transcript 13")
         self.resize(1440, 940)
-        self.setMinimumSize(1100, 720)
+        # Utilisable dès 1024 × 640 : en dessous de COMPACT_WIDTH la barre latérale
+        # ne garde que les icônes et les réglages du lot passent dans un bouton.
+        self.setMinimumSize(1000, 640)
+        self._compact: bool | None = None
         self._jobs: dict[str, int] = {}
         self._job_info: dict[str, dict[str, Any]] = {}
         self._progress_cells: dict[str, ProgressCell] = {}
@@ -171,7 +177,9 @@ class MainWindow(QMainWindow):
     ) -> None:
         row = self._jobs.get(job_id)
         if row is None:
-            raise KeyError(f"Unknown queue job: {job_id}")
+            # Fichier rouvert depuis l'historique (relance de la séparation des voix) :
+            # il n'a pas de ligne dans la file.
+            return
         info = self._job_info[job_id]
         if filename is not None or media_info is not None:
             info["filename"] = filename or info["filename"]
@@ -266,14 +274,28 @@ class MainWindow(QMainWindow):
         self.set_state("completed")
         self.set_page("Résultats")
 
-    def show_error(self, job_id: str, message: str, *, recoverable: bool = True) -> None:
+    def show_error(self, job_id: str, message: str, *, technical: str = "", recoverable: bool = True) -> None:
+        """Affiche l'erreur en clair : ce qui s'est passé, quoi faire, détails copiables."""
+
+        explanation = explain_error(message, technical)
         self._active_job_id = job_id
-        self.error_message.setText(message)
-        self.error_hint.setText(
-            "Corrigez le problème puis relancez ce fichier." if recoverable else "Consultez les détails avant de poursuivre."
-        )
+        self._error_report = explanation.as_text()
+        self.error_title.setText(explanation.title)
+        self.error_message.setText(explanation.message)
+        self.error_hint.setText("À faire : " + explanation.action)
+        self.error_details.setPlainText(explanation.technical)
+        self.error_details.setVisible(False)
+        self.error_details_button.setChecked(False)
+        self.error_details_button.setVisible(bool(explanation.technical))
         self.active_stack.setCurrentWidget(self.error_state)
-        self.set_state("error")
+        self.set_state("error", explanation.title)
+
+    def error_report(self) -> str:
+        return self._error_report
+
+    def _copy_error_report(self) -> None:
+        QApplication.clipboard().setText(self._error_report)
+        self.copy_error_button.setText("Copié")
 
     def show_settings(self, settings: Mapping[str, Any]) -> None:
         self._settings_snapshot = dict(settings)
@@ -419,7 +441,8 @@ class MainWindow(QMainWindow):
 
     def set_review_count(self, count: int) -> None:
         self.review_badge.setText(str(count))
-        self.review_badge.setVisible(count > 0)
+        self.review_badge.setVisible(count > 0 and not self._compact)
+        self._nav_buttons["Résultats"].setToolTip(f"Relecture · {count} passage(s) à vérifier (Alt+2)")
 
     def set_page(self, name: str) -> None:
         if name not in self._pages:
@@ -427,6 +450,29 @@ class MainWindow(QMainWindow):
         self.content_stack.setCurrentWidget(self._pages[name])
         self._nav_buttons[name].setChecked(True)
         self.navigationRequested.emit(name)
+
+    # ---- Largeur réduite ------------------------------------------------------
+    COMPACT_WIDTH = 1280
+
+    def resizeEvent(self, event) -> None:  # noqa: ANN001, N802 - API Qt
+        super().resizeEvent(event)
+        self.set_compact(self.width() < self.COMPACT_WIDTH)
+
+    def set_compact(self, compact: bool) -> None:
+        if compact == self._compact:
+            return
+        self._compact = compact
+        self.sidebar.setFixedWidth(72 if compact else 236)
+        self.brand_names.setVisible(not compact)
+        self.gpu_card.setVisible(not compact)
+        for button in self._nav_buttons.values():
+            button.setToolButtonStyle(
+                Qt.ToolButtonStyle.ToolButtonIconOnly if compact else Qt.ToolButtonStyle.ToolButtonTextBesideIcon
+            )
+        self.review_badge.setVisible(not compact and self.review_badge.text() not in {"", "0"})
+        self.inspector_toggle.setVisible(compact)
+        self.inspector_toggle.setChecked(False)
+        self.inspector.setVisible(not compact)
 
     def set_state(self, state: str, message: str = "") -> None:
         if state not in {"empty", "ready", "active", "error", "completed"}:
@@ -520,6 +566,7 @@ class MainWindow(QMainWindow):
         bar = QFrame()
         bar.setObjectName("sidebar")
         bar.setFixedWidth(236)
+        self.sidebar = bar
         layout = QVBoxLayout(bar)
         layout.setContentsMargins(14, 20, 14, 18)
         layout.setSpacing(4)
@@ -538,8 +585,10 @@ class MainWindow(QMainWindow):
         names.setSpacing(0)
         names.addWidget(label("Transcript", "brandName"))
         names.addWidget(label(f"Version {__version__}", "brandVersion"))
+        self.brand_names = QWidget()
+        self.brand_names.setLayout(names)
         brand.addWidget(mark)
-        brand.addLayout(names, 1)
+        brand.addWidget(self.brand_names, 1)
         layout.addLayout(brand)
         icon_names = {"Transcrire": "transcrire", "Résultats": "relecture", "Microphone": "micro", "Historique": "historique", "Réglages": "reglages"}
         for index, name in enumerate(self.PAGE_NAMES, 1):
@@ -601,6 +650,13 @@ class MainWindow(QMainWindow):
         start = QPushButton("Démarrer la file")
         start.setObjectName("primaryButton")
         start.clicked.connect(self.startQueueRequested)
+        self.inspector_toggle = QPushButton("Réglages du lot")
+        self.inspector_toggle.setIcon(icons.icon("reglages", COLORS["text"]))
+        self.inspector_toggle.setCheckable(True)
+        self.inspector_toggle.setToolTip("Afficher les réglages appliqués aux fichiers de la file")
+        self.inspector_toggle.setVisible(False)
+        self.inspector_toggle.toggled.connect(lambda on: self.inspector.setVisible(on))
+        self.transcribe_header.add_action(self.inspector_toggle)
         self.transcribe_header.add_action(add)
         self.transcribe_header.add_action(start)
         outer.addWidget(self.transcribe_header)
@@ -612,7 +668,8 @@ class MainWindow(QMainWindow):
         left.addWidget(self._build_active_card())
         left.addWidget(self._build_queue_card(), 1)
         body.addLayout(left, 1)
-        body.addWidget(self._build_inspector(), 0, Qt.AlignmentFlag.AlignTop)
+        self.inspector = self._build_inspector()
+        body.addWidget(self.inspector, 0, Qt.AlignmentFlag.AlignTop)
         outer.addLayout(body, 1)
         return page
 
@@ -695,10 +752,30 @@ class MainWindow(QMainWindow):
         self.error_message = label("", "errorText", wrap=True)
         self.error_message.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         banner_layout.addWidget(self.error_message)
-        self.error_hint = label("", "muted", wrap=True)
-        error_layout.addWidget(label("Le traitement a échoué", "sectionTitle"))
+        self.error_hint = label("", "strong", wrap=True)
+        self.error_title = label("Le traitement a échoué", "sectionTitle")
+        self._error_report = ""
+        error_layout.addWidget(self.error_title)
         error_layout.addWidget(banner)
         error_layout.addWidget(self.error_hint)
+        error_buttons = QHBoxLayout()
+        self.error_details_button = QPushButton("Détails techniques")
+        self.error_details_button.setCheckable(True)
+        self.copy_error_button = QPushButton("Copier le rapport")
+        self.copy_error_button.setToolTip("Copie le message et les détails techniques pour les signaler")
+        self.copy_error_button.clicked.connect(self._copy_error_report)
+        error_buttons.addWidget(self.error_details_button)
+        error_buttons.addWidget(self.copy_error_button)
+        error_buttons.addStretch(1)
+        error_layout.addLayout(error_buttons)
+        self.error_details = QPlainTextEdit()
+        self.error_details.setReadOnly(True)
+        self.error_details.setObjectName("mono")
+        self.error_details.setMaximumHeight(160)
+        self.error_details.setVisible(False)
+        self.error_details_button.toggled.connect(self.error_details.setVisible)
+        self.error_details_button.toggled.connect(lambda _on: self.copy_error_button.setText("Copier le rapport"))
+        error_layout.addWidget(self.error_details)
         for widget in (self.active_empty, self.active_content, self.error_state):
             self.active_stack.addWidget(widget)
         layout.addWidget(self.active_stack)
@@ -775,6 +852,7 @@ class MainWindow(QMainWindow):
         self.review_editor = ReviewEditor()
         self.review_editor.saveRequested.connect(self.correctionsSaveRequested)
         self.review_editor.enrollRequested.connect(self.enrollRequested)
+        self.review_editor.rediarizeRequested.connect(self.rediarizeRequested)
         self.review_editor.reviewCountChanged.connect(self.set_review_count)
         self.review_editor.backRequested.connect(lambda: self.set_page("Historique"))
         layout.addWidget(self.review_editor, 1)

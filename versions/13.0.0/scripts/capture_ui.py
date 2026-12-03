@@ -21,6 +21,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("sortie", type=Path)
     parser.add_argument("--theme", choices=("clair", "sombre"), default="clair")
+    parser.add_argument("--taille", default="1440x900", help="largeur x hauteur, ex. 1366x768")
     args = parser.parse_args()
     os.environ.setdefault("TRANSCRIPTPRO_HOME", tempfile.mkdtemp(prefix="transcript-ci-"))
 
@@ -32,7 +33,8 @@ def main() -> int:
     app = QApplication(sys.argv)
     apply_theme(app, args.theme)
     window = MainWindow(demo=True)
-    window.resize(1440, 900)
+    width, height = (int(value) for value in args.taille.lower().split("x"))
+    window.resize(width, height)
     window.show()
     window.show_result(
         "demo",
@@ -52,7 +54,7 @@ def main() -> int:
         window.set_page(page)
         for _ in range(3):
             app.processEvents()
-        target = args.sortie / f"{args.theme}-{page}.png"
+        target = args.sortie / f"{args.theme}-{width}x{height}-{page}.png"
         if not window.grab().save(str(target)):
             print(f"Capture impossible : {target}", file=sys.stderr)
             return 1

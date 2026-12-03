@@ -49,6 +49,8 @@ from .widgets import Card, Pill, SpeakerTimeline, repolish
 
 
 COLUMN_TIME, COLUMN_SPEAKER, COLUMN_TEXT, COLUMN_STATE = range(4)
+UNDO_LIMIT = 200
+COMPACT_WIDTH = 1180  # sous cette largeur, le panneau des voix se replie
 
 
 def clock(seconds: float) -> str:
@@ -96,6 +98,7 @@ class ReviewEditor(QWidget):
     enrollRequested = Signal(str, str, str)
     reviewCountChanged = Signal(int)
     backRequested = Signal()
+    rediarizeRequested = Signal(str, object)  # job_id, nombre de voix (None = automatique)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -111,6 +114,11 @@ class ReviewEditor(QWidget):
         self._loading = False
         self._player_failed = False
         self._media_duration = 0.0
+        self._undo: list[tuple[list[dict[str, Any]], dict[str, str]]] = []
+        self._redo: list[tuple[list[dict[str, Any]], dict[str, str]]] = []
+        self._row_of: dict[int, int] = {}
+        self._colors: dict[str, QColor] = {}
+        self._side_forced: bool | None = None
         self._build()
 
     # ------------------------------------------------------------------ API
@@ -143,6 +151,9 @@ class ReviewEditor(QWidget):
         self._refresh_table()
         self._refresh_speakers()
         self._update_summary(result.get("metadata") or {})
+        self._undo.clear()
+        self._redo.clear()
+        self._update_undo_buttons()
         self._dirty = False
         self._update_save_state()
 
@@ -160,41 +171,94 @@ class ReviewEditor(QWidget):
             output.append(copied)
         return output
 
+    # ------------------------------------------------------- Annuler/Rétablir
+    def can_undo(self) -> bool:
+        return bool(self._undo)
+
+    def can_redo(self) -> bool:
+        return bool(self._redo)
+
+    def undo(self) -> None:
+        if not self._undo:
+            return
+        self._commit_editor()
+        self._redo.append(self._snapshot())
+        self._restore(self._undo.pop())
+
+    def redo(self) -> None:
+        if not self._redo:
+            return
+        self._commit_editor()
+        self._undo.append(self._snapshot())
+        self._restore(self._redo.pop())
+
+    def _snapshot(self) -> tuple[list[dict[str, Any]], dict[str, str]]:
+        # Copie superficielle : les actions remplacent les listes (mots, drapeaux)
+        # au lieu de les modifier, la copie de chaque dictionnaire suffit.
+        return [dict(item) for item in self.segments], dict(self.speaker_names)
+
+    def _push_undo(self) -> None:
+        self._undo.append(self._snapshot())
+        del self._undo[:-UNDO_LIMIT]
+        self._redo.clear()
+        self._update_undo_buttons()
+
+    def _restore(self, state: tuple[list[dict[str, Any]], dict[str, str]]) -> None:
+        segments, names = state
+        self.segments = [dict(item) for item in segments]
+        self.speaker_names = dict(names)
+        self._mark_dirty()
+        self._refresh_table()
+        self._refresh_speakers()
+        self._update_undo_buttons()
+
+    def _commit_editor(self) -> None:
+        # Un texte en cours de saisie est validé (perte de focus) avant d'annuler.
+        if self.table.state() == QAbstractItemView.State.EditingState:
+            self.table.setFocus()
+
+    def _update_undo_buttons(self) -> None:
+        self.undo_button.setEnabled(bool(self._undo))
+        self.redo_button.setEnabled(bool(self._redo))
+
     # --------------------------------------------------------------- Actions
     def assign_speaker(self, rows: Sequence[int], speaker_id: str) -> None:
-        for row in rows:
-            index = self._segment_index(row)
-            if index is not None and self.segments[index].get("speaker_id") != speaker_id:
-                self.segments[index]["speaker_id"] = speaker_id
-                self.segments[index]["speaker_confidence"] = 1.0
-                self.segments[index]["manually_edited"] = True
-                self._mark_dirty()
-        self._refresh_table(keep_rows=rows)
+        indexes = [index for index in (self._segment_index(row) for row in rows) if index is not None]
+        changed = [index for index in indexes if self.segments[index].get("speaker_id") != speaker_id]
+        if not changed:
+            return
+        self._push_undo()
+        for index in changed:
+            self.segments[index]["speaker_id"] = speaker_id
+            self.segments[index]["speaker_confidence"] = 1.0
+            self.segments[index]["manually_edited"] = True
+        self._mark_dirty()
+        self._update_rows(changed, keep_rows=rows)
         self._refresh_speakers()
 
     def rename_speaker(self, speaker_id: str, name: str) -> None:
         name = name.strip()
-        if not name:
+        if not name or self.speaker_names.get(speaker_id) == name:
             return
+        self._push_undo()
         self.speaker_names[speaker_id] = name
         self._mark_dirty()
-        self._refresh_table()
+        self._update_rows([index for index, item in enumerate(self.segments) if item.get("speaker_id") == speaker_id])
         self._refresh_speakers()
 
     def merge_speakers(self, source_id: str, target_id: str) -> int:
         if source_id == target_id:
             return 0
-        changed = 0
-        for item in self.segments:
-            if item.get("speaker_id") == source_id:
-                item["speaker_id"] = target_id
-                item["manually_edited"] = True
-                changed += 1
+        changed = [index for index, item in enumerate(self.segments) if item.get("speaker_id") == source_id]
         if changed:
+            self._push_undo()
+            for index in changed:
+                self.segments[index]["speaker_id"] = target_id
+                self.segments[index]["manually_edited"] = True
             self._mark_dirty()
-        self._refresh_table()
+            self._update_rows(changed)
         self._refresh_speakers()
-        return changed
+        return len(changed)
 
     def add_speaker(self, name: str) -> str:
         existing = {key for key in self.speaker_names}
@@ -202,6 +266,7 @@ class ReviewEditor(QWidget):
         while f"SPK{number:02d}" in existing:
             number += 1
         speaker_id = f"SPK{number:02d}"
+        self._push_undo()
         self.speaker_names[speaker_id] = name.strip() or f"Intervenant {number}"
         self._refresh_speakers()
         return speaker_id
@@ -211,7 +276,9 @@ class ReviewEditor(QWidget):
         if len(indexes) < 2 or indexes != list(range(indexes[0], indexes[-1] + 1)):
             QMessageBox.information(self, "Fusion", "Sélectionnez au moins deux passages consécutifs.")
             return
-        first = self.segments[indexes[0]]
+        self._push_undo()
+        first = dict(self.segments[indexes[0]])
+        self.segments[indexes[0]] = first
         for index in indexes[1:]:
             other = self.segments[index]
             first["text"] = (str(first.get("text", "")).rstrip() + " " + str(other.get("text", "")).lstrip()).strip()
@@ -244,6 +311,9 @@ class ReviewEditor(QWidget):
             left_words, right_words = words[:at_word], words[at_word:]
             left_text = "".join(str(w.get("text", w.get("word", ""))) for w in left_words).strip()
             right_text = "".join(str(w.get("text", w.get("word", ""))) for w in right_words).strip()
+        self._push_undo()
+        item = dict(item)
+        self.segments[index] = item
         right = copy.deepcopy(item)
         item.update({"text": left_text, "end": middle, "words": left_words, "manually_edited": True})
         right.update({"text": right_text, "start": middle, "words": right_words, "manually_edited": True})
@@ -324,6 +394,17 @@ class ReviewEditor(QWidget):
         texts.addWidget(self.title_label)
         texts.addWidget(self.summary_label)
         header_layout.addLayout(texts, 1)
+        self.undo_button = QPushButton("Annuler")
+        self.undo_button.setIcon(icons.icon("undo", COLORS["text"]))
+        self.undo_button.setToolTip("Annuler la dernière correction (Ctrl+Z)")
+        self.undo_button.clicked.connect(self.undo)
+        self.redo_button = QPushButton("Rétablir")
+        self.redo_button.setIcon(icons.icon("redo", COLORS["text"]))
+        self.redo_button.setToolTip("Rétablir la correction annulée (Ctrl+Y)")
+        self.redo_button.clicked.connect(self.redo)
+        for button in (self.undo_button, self.redo_button):
+            button.setEnabled(False)
+            header_layout.addWidget(button, 0, Qt.AlignmentFlag.AlignBottom)
         self.save_button = QPushButton("Enregistrer les corrections")
         self.save_button.setObjectName("primaryButton")
         self.save_button.setIcon(icons.icon("save", COLORS["on_accent"]))
@@ -353,7 +434,7 @@ class ReviewEditor(QWidget):
         forward5 = QPushButton("+5 s")
         forward5.setToolTip("Avancer de 5 secondes (Ctrl+→)")
         forward5.clicked.connect(lambda: self.seek_relative(5))
-        self.play_segment_button = QPushButton("Écouter le passage")
+        self.play_segment_button = QPushButton("Écouter")
         self.play_segment_button.setToolTip("Écouter le passage sélectionné (Ctrl+Entrée)")
         self.play_segment_button.clicked.connect(lambda: self.play_row())
         self.position_label = QLabel("00:00 / 00:00")
@@ -407,6 +488,17 @@ class ReviewEditor(QWidget):
         toolbar_layout.addWidget(self.search_edit, 1)
         toolbar_layout.addWidget(self.filter_combo)
         table_layout.addWidget(toolbar)
+        self.side_toggle = QPushButton("Voix")
+        self.side_toggle.setCheckable(True)
+        self.side_toggle.setChecked(True)
+        self.side_toggle.setToolTip("Afficher ou masquer le panneau des intervenants")
+        self.side_toggle.toggled.connect(self._toggle_side)
+        toolbar_layout.addWidget(self.side_toggle)
+        self._mono = QFont("Cascadia Mono")
+        self._mono.setStyleHint(QFont.StyleHint.Monospace)
+        self._mono.setPointSizeF(9.5)
+        self._bold = QFont()
+        self._bold.setBold(True)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["HEURE", "INTERVENANT", "TEXTE", "À VÉRIFIER"])
         self.table.verticalHeader().setVisible(False)
@@ -439,7 +531,8 @@ class ReviewEditor(QWidget):
         body.addWidget(table_card, 1)
 
         side = QWidget()
-        side.setFixedWidth(320)
+        side.setFixedWidth(300)
+        self.side_panel = side
         side_layout = QVBoxLayout(side)
         side_layout.setContentsMargins(0, 0, 0, 0)
         side_layout.setSpacing(12)
@@ -469,6 +562,14 @@ class ReviewEditor(QWidget):
         grid.addWidget(merge, 1, 1)
         grid.addWidget(add, 2, 0)
         grid.addWidget(self.enroll_button, 2, 1)
+        self.rediarize_button = QPushButton("Relancer la séparation des voix…")
+        self.rediarize_button.setToolTip(
+            "Refait uniquement la séparation des voix, sans retranscrire l'audio "
+            "(utile si le nombre de voix est faux ou si la séparation a échoué)"
+        )
+        self.rediarize_button.clicked.connect(self._rediarize_dialog)
+        self.rediarize_button.setEnabled(False)
+        grid.addWidget(self.rediarize_button, 3, 0, 1, 2)
         side_layout.addLayout(grid)
         shortcuts = Card()
         shortcuts_layout = QVBoxLayout(shortcuts)
@@ -482,6 +583,7 @@ class ReviewEditor(QWidget):
             ("Ctrl+Entrée", "Écouter le passage"),
             ("F3", "À vérifier suivant"),
             ("F2", "Corriger le texte"),
+            ("Ctrl+Z / Ctrl+Y", "Annuler / rétablir"),
             ("Ctrl+S", "Enregistrer"),
         ):
             row = QHBoxLayout()
@@ -518,6 +620,9 @@ class ReviewEditor(QWidget):
             ("F3", self.next_review),
             ("Ctrl+Left", lambda: self.seek_relative(-5)),
             ("Ctrl+Right", lambda: self.seek_relative(5)),
+            ("Ctrl+Z", self.undo),
+            ("Ctrl+Y", self.redo),
+            ("Ctrl+Shift+Z", self.redo),
         ):
             action = QAction(self)
             action.setShortcut(QKeySequence(sequence))
@@ -606,11 +711,18 @@ class ReviewEditor(QWidget):
                 seen.append(speaker)
         return seen
 
+    def _color_map(self) -> dict[str, QColor]:
+        return {speaker: QColor(speaker_color(position)) for position, speaker in enumerate(self._speaker_order())}
+
     def _color(self, speaker_id: str | None) -> QColor:
+        # Couleurs mises en cache par rendu : _speaker_order parcourt tous les passages.
         if not speaker_id:
             return QColor(COLORS["muted"])
-        order = self._speaker_order()
-        return QColor(speaker_color(order.index(speaker_id) if speaker_id in order else 0))
+        color = self._colors.get(speaker_id)
+        if color is None:
+            self._colors = self._color_map()
+            color = self._colors.get(speaker_id, QColor(speaker_color(0)))
+        return color
 
     def _visible_indexes(self) -> list[int]:
         mode = self.filter_combo.currentData() or "all"
@@ -627,59 +739,52 @@ class ReviewEditor(QWidget):
         return indexes
 
     def _refresh_table(self, keep_rows: Sequence[int] | None = None) -> None:
+        """Reconstruit tout le tableau (chargement, filtre, recherche, annulation)."""
+
         self._loading = True
         current = self.table.currentRow()
-        mono = QFont("Cascadia Mono")
-        mono.setStyleHint(QFont.StyleHint.Monospace)
-        mono.setPointSizeF(9.5)
+        self._colors = self._color_map()
         with QSignalBlocker(self.table):
             visible = self._visible_indexes()
+            self._row_of = {index: row for row, index in enumerate(visible)}
             self.table.setRowCount(len(visible))
             for row, index in enumerate(visible):
-                item = self.segments[index]
-                time_item = QTableWidgetItem(clock(float(item.get("start", 0.0))))
-                time_item.setFlags(time_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                time_item.setData(Qt.ItemDataRole.UserRole, index)
-                time_item.setFont(mono)
-                time_item.setForeground(QBrush(QColor(COLORS["accent_text"])))
-                time_item.setToolTip("Cliquer pour écouter ce passage")
-                time_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-                speaker_id = item.get("speaker_id")
-                speaker_name = self.speaker_names.get(str(speaker_id), "—") if speaker_id else "Sans voix"
-                speaker_item = QTableWidgetItem(f"●  {speaker_name}")
-                speaker_item.setData(Qt.ItemDataRole.UserRole, speaker_id)
-                speaker_item.setForeground(QBrush(self._color(speaker_id)))
-                speaker_item.setToolTip("Cliquer pour changer l'intervenant")
-                speaker_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-                bold = speaker_item.font()
-                bold.setBold(True)
-                speaker_item.setFont(bold)
-                text_item = QTableWidgetItem(str(item.get("text", "")))
-                text_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-                reasons = review_reasons(item)
-                state_text = ("⚠ " + " · ".join(reasons)) if reasons else ("✎ corrigé" if item.get("manually_edited") else "")
-                state_item = QTableWidgetItem(state_text)
-                state_item.setFlags(state_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                state_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-                if reasons:
-                    tint = QBrush(QColor(COLORS["warning_soft"]))
-                    for cell in (time_item, speaker_item, text_item, state_item):
-                        cell.setBackground(tint)
-                    state_item.setForeground(QBrush(QColor(COLORS["warning"])))
-                    state_font = state_item.font()
-                    state_font.setBold(True)
-                    state_item.setFont(state_font)
-                else:
-                    state_item.setForeground(QBrush(QColor(COLORS["muted"])))
-                self.table.setItem(row, COLUMN_TIME, time_item)
-                self.table.setItem(row, COLUMN_SPEAKER, speaker_item)
-                self.table.setItem(row, COLUMN_TEXT, text_item)
-                self.table.setItem(row, COLUMN_STATE, state_item)
+                self._fill_row(row, index)
         self._loading = False
         QTimer.singleShot(0, self._resize_rows)
         target = keep_rows[0] if keep_rows else current
         if 0 <= target < self.table.rowCount():
             self.table.selectRow(target)
+        self._after_change()
+
+    def _update_rows(self, indexes: Sequence[int], keep_rows: Sequence[int] | None = None) -> None:
+        """Met à jour seulement les lignes touchées (rapide sur les longues réunions).
+
+        Si un filtre ou une recherche est actif, la visibilité des lignes peut
+        changer : on reconstruit alors le tableau.
+        """
+
+        mode = self.filter_combo.currentData() or "all"
+        if mode != "all" or self.search_edit.text().strip():
+            self._refresh_table(keep_rows=keep_rows)
+            return
+        self._loading = True
+        self._colors = self._color_map()
+        touched = []
+        with QSignalBlocker(self.table):
+            for index in indexes:
+                row = self._row_of.get(index)
+                if row is not None:
+                    self._fill_row(row, index)
+                    touched.append(row)
+        self._loading = False
+        for row in touched[:200]:
+            self._resize_row(row)
+        if len(touched) > 200:
+            QTimer.singleShot(0, self._resize_rows)
+        self._after_change()
+
+    def _after_change(self) -> None:
         self._refresh_filter_choices()
         count = self.review_count()
         self.review_button.setText(f"À vérifier suivant · {count}")
@@ -687,12 +792,54 @@ class ReviewEditor(QWidget):
         self._refresh_timeline()
         self.reviewCountChanged.emit(count)
 
+    def _fill_row(self, row: int, index: int) -> None:
+        item = self.segments[index]
+        time_item = QTableWidgetItem(clock(float(item.get("start", 0.0))))
+        time_item.setFlags(time_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+        time_item.setData(Qt.ItemDataRole.UserRole, index)
+        time_item.setFont(self._mono)
+        time_item.setForeground(QBrush(QColor(COLORS["accent_text"])))
+        time_item.setToolTip("Cliquer pour écouter ce passage")
+        time_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        speaker_id = item.get("speaker_id")
+        speaker_name = self.speaker_names.get(str(speaker_id), "—") if speaker_id else "Sans voix"
+        speaker_item = QTableWidgetItem(f"●  {speaker_name}")
+        speaker_item.setData(Qt.ItemDataRole.UserRole, speaker_id)
+        speaker_item.setForeground(QBrush(self._color(speaker_id)))
+        speaker_item.setToolTip("Cliquer pour changer l'intervenant")
+        speaker_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        speaker_item.setFont(self._bold)
+        text_item = QTableWidgetItem(str(item.get("text", "")))
+        text_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        reasons = review_reasons(item)
+        state_text = ("⚠ " + " · ".join(reasons)) if reasons else ("✎ corrigé" if item.get("manually_edited") else "")
+        state_item = QTableWidgetItem(state_text)
+        state_item.setFlags(state_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+        state_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        if reasons:
+            tint = QBrush(QColor(COLORS["warning_soft"]))
+            for cell in (time_item, speaker_item, text_item, state_item):
+                cell.setBackground(tint)
+            state_item.setForeground(QBrush(QColor(COLORS["warning"])))
+            state_item.setFont(self._bold)
+        else:
+            state_item.setForeground(QBrush(QColor(COLORS["muted"])))
+        self.table.setItem(row, COLUMN_TIME, time_item)
+        self.table.setItem(row, COLUMN_SPEAKER, speaker_item)
+        self.table.setItem(row, COLUMN_TEXT, text_item)
+        self.table.setItem(row, COLUMN_STATE, state_item)
+
+    def _resize_row(self, row: int) -> None:
+        self.table.resizeRowToContents(row)
+        self.table.setRowHeight(row, max(44, self.table.rowHeight(row) + 12))
+
     def _resize_rows(self) -> None:
         self.table.resizeRowsToContents()
         for row in range(self.table.rowCount()):
             self.table.setRowHeight(row, max(44, self.table.rowHeight(row) + 12))
 
     def _refresh_timeline(self) -> None:
+        self._colors = self._color_map()
         segments = [
             (float(item["start"]), float(item["end"]), self._color(item.get("speaker_id")).name())
             for item in self.segments
@@ -727,6 +874,7 @@ class ReviewEditor(QWidget):
                 counts[speaker] = counts.get(speaker, 0) + 1
         overall = sum(totals.values()) or 1.0
         order = self._speaker_order()
+        self._colors = self._color_map()
         if self._selected_speaker_id not in order:
             self._selected_speaker_id = order[0] if order else None
         for speaker_id in order:
@@ -809,6 +957,7 @@ class ReviewEditor(QWidget):
             return
         text = cell.text().strip()
         if text != str(self.segments[index].get("text", "")):
+            self._push_undo()
             self.segments[index]["text"] = text
             self.segments[index]["manually_edited"] = True
             self.segments[index]["words"] = []
@@ -920,6 +1069,53 @@ class ReviewEditor(QWidget):
         if ok and name.strip():
             self.rename_speaker(speaker_id, name)
             self.enrollRequested.emit(self.job_id, speaker_id, name.strip())
+
+    # ----------------------------------------------- Séparation des voix
+    def set_rediarize_state(self, available: bool, reason: str = "") -> None:
+        self.rediarize_button.setEnabled(available)
+        if not available and reason:
+            self.rediarize_button.setToolTip(reason)
+
+    def _rediarize_dialog(self) -> None:
+        if not self.job_id:
+            return
+        choices = ["Détection automatique"] + [f"{count} voix" for count in range(1, 9)]
+        current = len(self._speaker_order())
+        default = current if 1 <= current <= 8 else 0
+        choice, ok = QInputDialog.getItem(
+            self,
+            "Relancer la séparation des voix",
+            "La transcription est conservée ; seules les voix sont recalculées.\nNombre de personnes :",
+            choices,
+            default,
+            False,
+        )
+        if not ok:
+            return
+        if self._dirty or any(item.get("manually_edited") for item in self.segments):
+            answer = QMessageBox.question(
+                self,
+                "Corrections en cours",
+                "Les attributions de voix seront recalculées. Les corrections déjà enregistrées restent "
+                "disponibles dans les exports « __corrige ». Continuer ?",
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+        count = None if choice == choices[0] else int(choice.split()[0])
+        self.rediarizeRequested.emit(self.job_id, count)
+
+    # ------------------------------------------------------ Largeur réduite
+    def _toggle_side(self, visible: bool) -> None:
+        self._side_forced = visible
+        self.side_panel.setVisible(visible)
+
+    def resizeEvent(self, event) -> None:  # noqa: ANN001, N802 - API Qt
+        super().resizeEvent(event)
+        if self._side_forced is None:
+            wide = self.width() >= COMPACT_WIDTH
+            self.side_panel.setVisible(wide)
+            with QSignalBlocker(self.side_toggle):
+                self.side_toggle.setChecked(wide)
 
     def _mark_dirty(self) -> None:
         self._dirty = True
