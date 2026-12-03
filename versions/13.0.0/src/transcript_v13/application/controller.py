@@ -48,6 +48,8 @@ class ApplicationController:
         self.jobs: dict[str, Job] = {job.id: job for job in self.store.list_jobs()}
         self.results: dict[str, dict[str, Any]] = {}
         self._worker: TranscriptionWorker | None = None
+        self._worker_config: WorkerSettings | None = None
+        self._inflight: set[str] = set()
         self._started_at: dict[str, float] = {}
 
     def add_files(self, paths: Iterable[Path | str]) -> list[PendingFile]:
@@ -130,10 +132,24 @@ class ApplicationController:
         valid, reason = self.preflight()
         if not valid:
             raise RuntimeError(reason)
+        settings = self._worker_settings()
         if self._worker and self._worker.is_alive:
-            raise RuntimeError("Une file est déjà active")
-        self._worker = TranscriptionWorker(self._worker_settings())
-        self._worker.start()
+            if settings != self._worker_config:
+                # Moteur, modèle ou matériel modifiés : ils sont figés dans le
+                # worker. On ne le remplace que s'il n'a plus rien à traiter.
+                if self.busy():
+                    raise RuntimeError(
+                        "Le moteur, le modèle ou le matériel ont changé pendant qu'une transcription "
+                        "est en cours. Attendez la fin de la file, puis relancez ces fichiers."
+                    )
+                self._worker.shutdown()
+                self._worker = None
+        if not (self._worker and self._worker.is_alive):
+            # Le worker reste ouvert entre deux lots : les fichiers ajoutés
+            # ensuite profitent du modèle déjà chargé.
+            self._worker = TranscriptionWorker(settings)
+            self._worker.start()
+            self._worker_config = settings
         submitted: list[Job] = []
         for item in tuple(self.pending.values()):
             spec = self._job_spec(item.source)
@@ -159,9 +175,18 @@ class ApplicationController:
                     max_speakers=spec.max_speakers,
                 )
             )
+            self._inflight.add(job.id)
             submitted.append(job)
         self.pending.clear()
         return submitted
+
+    def is_inflight(self, job_id: str) -> bool:
+        return job_id in self._inflight
+
+    def busy(self) -> bool:
+        """Vrai tant qu'un fichier soumis n'est ni terminé, ni annulé, ni en erreur."""
+
+        return bool(self._inflight)
 
     def reload_jobs(self) -> None:
         """Recharge l'historique après un import (les travaux en cours sont conservés)."""
@@ -261,6 +286,10 @@ class ApplicationController:
     def _apply_event(self, event: dict[str, Any]) -> None:
         kind = event.get("type")
         job_id = str(event.get("job_id", ""))
+        if kind in {"job_completed", "job_cancelled", "job_failed"}:
+            self._inflight.discard(job_id)
+        elif kind in {"worker_failed", "worker_stopped"}:
+            self._inflight.clear()
         job = self.jobs.get(job_id)
         if kind == "job_started" and job:
             job.status = JobStatus.TRANSCRIBING
@@ -319,6 +348,7 @@ class ApplicationController:
         if self._worker:
             self._worker.shutdown()
             self._worker = None
+        self._inflight.clear()
 
     def _job_spec(self, source: Path) -> JobSpec:
         output = None if self.config.output_next_to_source else self.paths.data_dir / "exports"

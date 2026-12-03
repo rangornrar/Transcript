@@ -110,12 +110,16 @@ class DesktopRuntime(QObject):
         if not valid:
             QMessageBox.information(self.window, "File non prête", reason)
             return
+        pending_ids = list(self.controller.pending)
         try:
             submitted = self.controller.start_queue()
         except Exception as exc:
             QMessageBox.critical(self.window, "Démarrage impossible", str(exc))
             return
-        self.window.clear_jobs()
+        # On ne retire que les lignes « à lancer » : les fichiers en cours ou
+        # terminés restent visibles dans la file.
+        for item_id in pending_ids:
+            self.window.remove_job(item_id)
         for job in submitted:
             self.window.add_job(
                 job.id,
@@ -218,12 +222,28 @@ class DesktopRuntime(QObject):
                 self.window.show_error("", str(event.get("error", "Le worker n'a pas démarré")))
 
     def _remove(self, item_id: str) -> None:
-        self.controller.remove_pending(item_id)
+        if item_id in self.controller.pending:
+            self.controller.remove_pending(item_id)
+        elif self.controller.is_inflight(item_id):
+            answer = QMessageBox.question(
+                self.window,
+                "Fichier en cours",
+                "Ce fichier est en cours ou en attente de traitement. L'annuler ?",
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            self.controller.cancel(item_id)
+            return
         self.window.remove_job(item_id)
 
     def _clear_queue(self) -> None:
+        """Retire les fichiers non lancés et les lignes terminées, jamais le fichier en cours."""
+
         self.controller.clear_pending()
-        self.window.clear_jobs()
+        for job_id in self.window.queue_job_ids():
+            job = self.controller.jobs.get(job_id)
+            if job is None or job.status.value in {"completed", "cancelled", "error"}:
+                self.window.remove_job(job_id)
 
     def _show_result(self, job_id: str) -> None:
         if not job_id:

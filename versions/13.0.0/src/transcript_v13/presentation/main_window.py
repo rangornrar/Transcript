@@ -134,8 +134,9 @@ class MainWindow(QMainWindow):
         self._job_info[job_id] = {"filename": filename, "media_info": media_info}
         key = QTableWidgetItem("")
         key.setData(Qt.ItemDataRole.UserRole, job_id)
-        key.setText(filename)
-        key.setForeground(Qt.GlobalColor.transparent)
+        # Le nom est affiché par la cellule personnalisée : l'élément ne porte
+        # que l'identifiant (sinon le nom apparaît en double à la sélection).
+        key.setData(Qt.ItemDataRole.AccessibleTextRole, filename)
         self.queue_table.setItem(row, 0, key)
         self.queue_table.setCellWidget(row, 0, self._file_cell(filename, media_info))
         duration_item = QTableWidgetItem(duration)
@@ -182,6 +183,9 @@ class MainWindow(QMainWindow):
             self._pills[job_id].set(status, status_kind(status))
         if progress is not None:
             self._progress_cells[job_id].set_progress(progress)
+
+    def queue_job_ids(self) -> list[str]:
+        return list(self._jobs)
 
     def remove_job(self, job_id: str) -> None:
         row = self._jobs.get(job_id)
