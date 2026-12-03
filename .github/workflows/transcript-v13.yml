@@ -1,0 +1,63 @@
+name: Transcript V13
+
+on:
+  push:
+    paths:
+      - "versions/13.0.0/**"
+      - ".github/workflows/transcript-v13.yml"
+  pull_request:
+    paths:
+      - "versions/13.0.0/**"
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: versions/13.0.0
+
+jobs:
+  tests:
+    name: Tests et captures (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: versions/13.0.0/pyproject.toml
+
+      - name: FFmpeg
+        run: choco install ffmpeg --no-progress -y
+
+      - name: Dépendances (sans moteurs ni modèles)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test]" ruff
+
+      - name: Analyse statique
+        run: ruff check src tests scripts
+
+      - name: Tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q --junitxml=test-results.xml
+
+      - name: Démarrage réel de l'interface et captures
+        run: |
+          python scripts/capture_ui.py captures --theme clair
+          python scripts/capture_ui.py captures --theme sombre
+
+      - name: Publier les captures et résultats
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: transcript-v13-captures
+          path: |
+            versions/13.0.0/captures/
+            versions/13.0.0/test-results.xml
+          if-no-files-found: warn
+          retention-days: 14

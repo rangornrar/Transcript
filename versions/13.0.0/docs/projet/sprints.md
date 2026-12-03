@@ -7,11 +7,11 @@ Issu de l'audit du 2 décembre 2026 (`docs/AUDIT_V13.md`). Statuts : à faire ·
 
 | Tâche | Qui | Constat | Critère de fin | Statut |
 |---|---|---|---|---|
-| Créer la branche `v13`, compléter `.gitignore` (venv, vendor, modèles, builds), commit initial de `versions/13.0.0` | Claude | 1 | `git log` contient la V13, aucun binaire ni modèle versionné | à faire |
+| Créer la branche `v13`, compléter `.gitignore` (venv, vendor, modèles, builds), commit initial de `versions/13.0.0` | Claude | 1 | `git log` contient la V13, aucun binaire ni modèle versionné | fait (03/12) |
 | Pousser la branche sur GitHub | Patrick (identifiants) | 1 | Branche visible sur `rangornrar/Transcript` | à faire |
-| Appliquer le correctif 13.0.3 « file déjà active » | Claude | 2 | 2 tests de non-régression verts ; nouveau fichier lancé après un lot sans redémarrer | à faire |
-| Version unique lue depuis `pyproject.toml` (UI, À propos, installateur) | Claude | 6 | Test : version affichée = version du paquet | à faire |
-| CI GitHub Actions `windows-latest` : ruff + pytest + démarrage UI avec capture | Claude | 5, 17 | Workflow vert, capture relue | à faire |
+| Appliquer le correctif 13.0.3 « file déjà active » | Claude | 2 | 2 tests de non-régression verts ; nouveau fichier lancé après un lot sans redémarrer | fait (03/12) |
+| Version unique lue depuis `pyproject.toml` (UI, À propos, installateur) | Claude | 6 | Test : version affichée = version du paquet | fait (03/12) |
+| CI GitHub Actions `windows-latest` : ruff + pytest + démarrage UI avec capture | Claude | 5, 17 | Workflow vert, capture relue | fait (03/12) |
 | Recette : ajouter un fichier après un lot terminé | Patrick | 2 | Le second fichier se lance | à faire |
 
 ## Sprint 2 — Ne plus perdre de travail (2 jours)

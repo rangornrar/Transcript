@@ -1,6 +1,17 @@
 # Changelog
 
-## Non publié — préparation commerciale
+## 13.0.3 — 2026-12-03
+
+Sprint 1 de l'audit du 2 décembre (`docs/AUDIT_V13.md`).
+
+- Correction « Une file est déjà active » : un fichier ajouté après (ou pendant) un lot est confié au worker déjà ouvert, sans recharger le modèle. Le worker n'est remplacé que si le moteur, le modèle ou le matériel ont changé, et seulement quand la file est vide.
+- Lancer de nouveaux fichiers ne fait plus disparaître de la file ceux en cours ou terminés ; « Vider la file » ne retire jamais le fichier en cours ; le bouton × sur un fichier en cours propose de l'annuler.
+- Le nom du fichier n'apparaît plus en double sur la ligne sélectionnée.
+- Version unique : `pyproject.toml` alimente l'interface, « À propos » et l'installateur (`/DAppVersion` passé par `build_v13.ps1`).
+- Analyse ruff sans avertissement ; CI GitHub Actions `windows-latest` (ruff, tests, démarrage réel de l'interface et captures des écrans en clair et sombre).
+- `scripts/capture_ui.py` : captures de tous les écrans sans moteur ni modèle.
+
+## Préparation commerciale (incluse, installateur pas encore construit)
 
 - Ressources livrées (`bundle.py`) : FFmpeg LGPL et modèle pyannote community-1 embarqués, sans jeton Hugging Face pour le client ; sans effet en développement.
 - Réglages › À propos › « Licences et mentions » (attributions CC-BY, LGPL, MIT…).
