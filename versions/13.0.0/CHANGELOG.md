@@ -1,5 +1,24 @@
 # Changelog
 
+## 13.1.0 — 2026-12-03
+
+Sprints 2 (« ne plus perdre de travail ») et 5 (« confort ») de l'audit (`docs/AUDIT_V13.md`).
+
+**Ne plus perdre de travail**
+
+- Point de reprise : la transcription brute est enregistrée dans l'historique (et dans `__brut.txt`) dès la fin de la transcription, avant la séparation des voix.
+- Si la séparation des voix échoue (CUDA, mémoire, modèle), la transcription est conservée sans intervenants, avec un avertissement, au lieu de tout perdre.
+- Relecture › « Relancer la séparation des voix… » : refait uniquement la séparation (nombre de voix au choix ou automatique) à partir de la transcription enregistrée, sans retranscrire. Exports en `__voix.*`. En cas d'échec, le résultat précédent reste intact ; les anciennes corrections sont gardées dans `previous_corrected_segments`.
+- Messages d'erreur en français courant avec l'action à faire (bibliothèques NVIDIA, mémoire de la carte graphique, pilote, FFmpeg, fichier illisible ou introuvable, modèle manquant, disque plein, accès refusé) ; « Détails techniques » et « Copier le rapport » (message + trace complète).
+- Annuler / rétablir dans la relecture (Ctrl+Z, Ctrl+Y ou Ctrl+Maj+Z, boutons dans l'en-tête), 200 étapes : texte, changement de voix, renommage, fusion de voix, fusion et coupe de passages.
+
+**Confort**
+
+- Relecture : seules les lignes modifiées sont redessinées. Changement de voix sur 1 100 passages : 7 ms au lieu de 320 ms ; les couleurs des voix sont calculées une fois par rendu.
+- Petits écrans : fenêtre utilisable dès 1000 × 640. Sous 1280 px, barre latérale en icônes et « Réglages du lot » derrière un bouton ; sous 1180 px, le panneau des voix de la relecture se replie (bouton « Voix »).
+- `scripts/capture_ui.py --taille 1024x768` ; captures 1024 × 768, 1366 × 768 et 1440 × 900 en CI.
+- `docs/GUIDE_UTILISATEUR_V13.md` ; README à jour ; documents V10–V12 rangés dans `docs/archives/` à la racine du dépôt ; proposition d'archivage des versions V8–V12 (`docs/projet/PROPOSITION_ARCHIVAGE.md`, à valider).
+
 ## 13.0.3 — 2026-12-03
 
 Sprint 1 de l'audit du 2 décembre (`docs/AUDIT_V13.md`).

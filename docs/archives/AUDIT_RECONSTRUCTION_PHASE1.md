@@ -193,7 +193,7 @@ Le rendu natif actuel, le contraste, le redimensionnement, l'ordre de tabulation
 
 - 43 tests couvrent logique de segments, qualité, exports, migration partielle de réglages, persistence, reprise, erreurs de file et alignement de diarisation (`tests_v10/`).
 - Ils utilisent des moteurs factices et des répertoires temporaires; ils ne valident pas de vrai modèle.
-- `docs/TESTS_V10.md` mentionne un smoke test Tkinter séparé, mais aucun fichier de test correspondant n'a été trouvé.
+- `docs/archives/TESTS_V10.md` mentionne un smoke test Tkinter séparé, mais aucun fichier de test correspondant n'a été trouvé.
 
 ### Vérifié à l'exécution
 

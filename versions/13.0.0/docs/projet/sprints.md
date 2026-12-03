@@ -8,7 +8,7 @@ Issu de l'audit du 2 décembre 2026 (`docs/AUDIT_V13.md`). Statuts : à faire ·
 | Tâche | Qui | Constat | Critère de fin | Statut |
 |---|---|---|---|---|
 | Créer la branche `v13`, compléter `.gitignore` (venv, vendor, modèles, builds), commit initial de `versions/13.0.0` | Claude | 1 | `git log` contient la V13, aucun binaire ni modèle versionné | fait (03/12) |
-| Pousser la branche sur GitHub | Patrick (identifiants) | 1 | Branche visible sur `rangornrar/Transcript` | à faire |
+| Pousser la branche sur GitHub | Patrick (identifiants) | 1 | Branche visible sur `rangornrar/Transcript` | fait (03/12) |
 | Appliquer le correctif 13.0.3 « file déjà active » | Claude | 2 | 2 tests de non-régression verts ; nouveau fichier lancé après un lot sans redémarrer | fait (03/12) |
 | Version unique lue depuis `pyproject.toml` (UI, À propos, installateur) | Claude | 6 | Test : version affichée = version du paquet | fait (03/12) |
 | CI GitHub Actions `windows-latest` : ruff + pytest + démarrage UI avec capture | Claude | 5, 17 | Workflow vert, capture relue | fait (03/12) |
@@ -18,10 +18,10 @@ Issu de l'audit du 2 décembre 2026 (`docs/AUDIT_V13.md`). Statuts : à faire ·
 
 | Tâche | Qui | Constat | Critère de fin | Statut |
 |---|---|---|---|---|
-| Enregistrer le brut ASR avant la diarisation ; en cas d'échec, résultat brut conservé | Claude | 3 | Test : diariseur en erreur → brut présent dans l'historique | à faire |
-| Action « Relancer la séparation des voix » depuis l'historique et la relecture | Claude | 3 | Test du contrôleur + capture | à faire |
-| Messages d'erreur traduits avec action proposée, détails techniques copiables | Claude | 8 | Tests sur CUDA/VRAM/FFmpeg/modèle/fichier ; capture relue | à faire |
-| Annuler / rétablir dans la relecture (Ctrl+Z / Ctrl+Y) | Claude | 9 | Test : chaque action annulée rend l'état initial | à faire |
+| Enregistrer le brut ASR avant la diarisation ; en cas d'échec, résultat brut conservé | Claude | 3 | Test : diariseur en erreur → brut présent dans l'historique | fait (03/12) |
+| Action « Relancer la séparation des voix » depuis l'historique et la relecture | Claude | 3 | Test du contrôleur + capture | fait (03/12) — depuis la relecture (ouverte depuis l'historique) |
+| Messages d'erreur traduits avec action proposée, détails techniques copiables | Claude | 8 | Tests sur CUDA/VRAM/FFmpeg/modèle/fichier ; capture relue | fait (03/12) |
+| Annuler / rétablir dans la relecture (Ctrl+Z / Ctrl+Y) | Claude | 9 | Test : chaque action annulée rend l'état initial | fait (03/12) |
 | Recette sur un vrai fichier long | Patrick | 3, 8, 9 | Pas de perte ; erreurs compréhensibles | à faire |
 
 ## Sprint 3 — Prouver la qualité (1 jour)
@@ -46,10 +46,10 @@ Issu de l'audit du 2 décembre 2026 (`docs/AUDIT_V13.md`). Statuts : à faire ·
 
 | Tâche | Qui | Constat | Critère de fin | Statut |
 |---|---|---|---|---|
-| Guide utilisateur V13, README à jour, archivage des docs V10–V12 | Claude | 12 | Liens valides depuis le paquet | à faire |
-| Mise en page sous 1280 px (panneaux escamotables) | Claude | 13 | Captures 1024 × 768 et 1366 × 768 relues | à faire |
-| Mise à jour ligne par ligne dans la relecture | Claude | 15 | Changement de voix < 50 ms sur 1 100 passages | à faire |
-| Archiver V8–V12 et unifier les lanceurs | Claude (proposition) + Patrick (validation) | 16 | Arborescence décrite dans le README | à faire |
+| Guide utilisateur V13, README à jour, archivage des docs V10–V12 | Claude | 12 | Liens valides depuis le paquet | fait (03/12) |
+| Mise en page sous 1280 px (panneaux escamotables) | Claude | 13 | Captures 1024 × 768 et 1366 × 768 relues | fait (03/12) |
+| Mise à jour ligne par ligne dans la relecture | Claude | 15 | Changement de voix < 50 ms sur 1 100 passages | fait (03/12) — 7 ms mesurées |
+| Archiver V8–V12 et unifier les lanceurs | Claude (proposition) + Patrick (validation) | 16 | Arborescence décrite dans le README | proposition faite (03/12), attend la validation de Patrick |
 
 ## Option
 

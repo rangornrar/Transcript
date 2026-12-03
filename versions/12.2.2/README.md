@@ -107,4 +107,4 @@ Pour revenir en arrière, fermer V12 et relancer l’ancien lanceur. Pour un ret
 
 Les paramètres d’un lot sont figés dans un `JobSpec` immuable. L’interface ne charge pas les modèles : un worker `multiprocessing` séparé gère FFmpeg, ASR, diarisation et exports, avec événements structurés et annulation coopérative.
 
-Voir `docs/ARCHITECTURE_CIBLE_V12.md`, `docs/LICENCES_V12.md` et `THIRD_PARTY_NOTICES.md` à la racine du dépôt. PySide6 impose le respect de la LGPL ; FFmpeg et les modèles possèdent leurs propres conditions de redistribution.
+Voir `docs/archives/ARCHITECTURE_CIBLE_V12.md`, `docs/archives/LICENCES_V12.md` et `THIRD_PARTY_NOTICES.md` à la racine du dépôt. PySide6 impose le respect de la LGPL ; FFmpeg et les modèles possèdent leurs propres conditions de redistribution.

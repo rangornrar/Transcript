@@ -38,7 +38,7 @@ La V12 est une application Windows native PySide6 utilisable depuis son environn
 - Le chemin CUDA dépend du runtime NVIDIA local. Sur la machine actuelle, l’absence de cuBLAS/cuDNN force correctement le CPU.
 - Resemblyzer/WebRTCVAD utilise encore l’API dépréciée `pkg_resources`; `setuptools` est donc verrouillé sous 81.
 - La précision de séparation des voix varie fortement avec bruit, chevauchement et proximité des timbres.
-- Les poids de modèles et FFmpeg ont leurs propres licences/conditions ; voir `docs/LICENCES_V12.md` avant toute commercialisation.
+- Les poids de modèles et FFmpeg ont leurs propres licences/conditions ; voir `docs/archives/LICENCES_V12.md` avant toute commercialisation.
 
 ## Améliorations proposées après 12.0.0
 

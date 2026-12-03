@@ -1,4 +1,4 @@
-# Transcript V13 — 13.0.0
+# Transcript V13 — 13.1.0
 
 Application de bureau Windows, 100 % locale, pour transcrire des fichiers audio/vidéo
 en français ou en anglais, séparer les intervenants et relire le résultat en écoutant
@@ -56,17 +56,24 @@ hors ligne. Le jeton n'est pas conservé. La télémétrie de pyannote est désa
 2. **Transcrire** : ajouter les fichiers, démarrer. Chaque fichier passe par : décodage
    → repérage de la parole → transcription fenêtre par fenêtre → seconde passe sur les
    passages les moins sûrs → séparation des voix → exports.
-3. **Résultats** : relecture.
+3. **Relecture** (guide complet : [docs/GUIDE_UTILISATEUR_V13.md](docs/GUIDE_UTILISATEUR_V13.md)).
    - Ctrl+Entrée : écouter le passage · Ctrl+Espace : lecture/pause · Ctrl+←/→ : ±5 s
    - F3 : passage « à vérifier » suivant (boucle corrigée, audio difficile, mots peu sûrs, voix incertaine)
    - Double-clic ou F2 : corriger le texte · clic sur l'intervenant : changer la voix
    - Clic droit : attribuer à une voix, fusionner, couper un passage
-   - Panneau de droite : renommer, fusionner deux voix, **Mémoriser cette voix** (reconnaissance automatique ensuite)
+   - Ctrl+Z / Ctrl+Y : annuler / rétablir
+   - Panneau de droite : renommer, fusionner deux voix, **Mémoriser cette voix** (reconnaissance automatique ensuite),
+     **Relancer la séparation des voix** (sans retranscrire, nombre de voix au choix)
    - **Enregistrer et exporter** crée des fichiers `__corrige` sans toucher aux originaux,
      et un `__reference.json` utilisable par le banc d'essai.
 
-Fichiers produits à côté du média : `nom__brut.txt` (transcription sans intervenants),
-`nom.txt` (+ DOCX/PDF/CSV si cochés), puis `nom__corrige.*` après relecture.
+Fichiers produits à côté du média : `nom__brut.txt` (transcription sans intervenants,
+écrit dès la fin de la transcription), `nom.txt` (+ DOCX/PDF/CSV si cochés), `nom__voix.*`
+après une relance de la séparation des voix, puis `nom__corrige.*` après relecture.
+
+Si la séparation des voix échoue, la transcription n'est pas perdue : elle s'ouvre sans
+intervenants et la relecture propose de relancer la séparation. Les erreurs s'affichent
+en français avec l'action à faire ; « Copier le rapport » donne les détails techniques.
 
 ### Le profil Prudent
 
@@ -114,13 +121,22 @@ Importer l'historique V11 (lecture seule, idempotent) :
 .\.venv\Scripts\python.exe scripts\migrate_legacy.py --source ..\..\.transcript --execute
 ```
 
-La V11 (`lancer_v10.bat`) et les V12 restent intactes et utilisables.
+La V11 (`lancer_v10.bat`) et les V12 restent intactes et utilisables. Les documents de
+conception V10–V12 sont rangés dans `docs/archives/` à la racine du dépôt ; une proposition
+de rangement des anciennes versions est dans [docs/projet/PROPOSITION_ARCHIVAGE.md](docs/projet/PROPOSITION_ARCHIVAGE.md).
+
+## Écrans
+
+La fenêtre s'utilise dès 1000 × 640. Sous 1280 px de large, la barre latérale ne garde que
+les icônes (survol = nom de la page) et les réglages du lot s'ouvrent par un bouton ; sous
+1180 px, le panneau des voix de la relecture se replie (bouton « Voix »).
 
 ## Vérification
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe scripts\diagnostic_v13.py
+.\.venv\Scripts\python.exe scripts\capture_ui.py captures --theme sombre --taille 1366x768
 ```
 
 ## Limites connues

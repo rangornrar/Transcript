@@ -19,7 +19,7 @@ Date de validation : 2026-09-23.
 
 La deuxième proposition, centrée sur la file et la progression, est la référence :
 
-- `docs/design/v12-selected-queue-direction.png`;
+- `docs/archives/design/v12-selected-queue-direction.png`;
 - navigation horizontale compacte;
 - tâche active mise en avant;
 - file lisible et séquentielle;

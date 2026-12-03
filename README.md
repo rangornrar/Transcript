@@ -1,5 +1,10 @@
 # Transcript V11.0.0
 
+> **Version actuelle : Transcript 13** — voir [`versions/13.0.0/README.md`](versions/13.0.0/README.md)
+> et le [guide utilisateur](versions/13.0.0/docs/GUIDE_UTILISATEUR_V13.md) ; lanceur `lancer_v13.bat`.
+> Cette page décrit la V11, conservée comme version de secours. Documents V10–V12 :
+> [`docs/archives/`](docs/archives/).
+
 Application desktop Python/Tkinter pour transcrire des fichiers audio et vidéo localement, avec CUDA, découpage longue durée, seconde passe ciblée, séparation intelligente des canaux et des intervenants, corrections persistées, exports UTF-8 et reprise depuis checkpoint.
 
 ## Démarrage rapide
@@ -37,7 +42,7 @@ chmod +x lancer_v10_macos.command
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Voir [le guide d'installation](docs/GUIDE_INSTALLATION_V10.md), [l'audit](docs/AUDIT_V10.md) et [l'architecture](docs/ARCHITECTURE_V10.md).
+Voir [le guide d'installation](docs/archives/GUIDE_INSTALLATION_V10.md), [l'audit](docs/archives/AUDIT_V10.md) et [l'architecture](docs/archives/ARCHITECTURE_V10.md).
 
 Parakeet et Voxtral téléchargent leurs poids depuis Hugging Face au premier
 lancement. Canary est une option expérimentale qui nécessite NeMo, dont le

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "transcript-v13"
-version = "13.0.3"
+version = "13.1.0"
 description = "Application Windows locale de transcription audio et video, diarisation pyannote"
 requires-python = ">=3.11,<3.13"
 dependencies = [
@@ -56,3 +56,4 @@ select = ["E4", "E7", "E9", "F"]
 # Scripts et tests ajoutent src/ au chemin avant d'importer l'application.
 "scripts/*" = ["E402"]
 "tests/*" = ["E402"]
+"run_v13.py" = ["E402"]
