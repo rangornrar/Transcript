@@ -1,0 +1,97 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">Transcript | Archi-IT Labs</title>
+  <desc id="desc">Transcript turns audio and video into clear transcripts, summaries, and exports for Archi-IT Labs.</desc>
+  <defs>
+    <linearGradient id="bg" x1="110" y1="20" x2="1090" y2="610" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#020617" />
+      <stop offset="0.52" stop-color="#0B1220" />
+      <stop offset="1" stop-color="#020617" />
+    </linearGradient>
+    <linearGradient id="accent" x1="300" y1="120" x2="920" y2="520" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#38BDF8" />
+      <stop offset="1" stop-color="#2563EB" />
+    </linearGradient>
+    <radialGradient id="glowA" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(970 110) rotate(126.87) scale(220 280)">
+      <stop stop-color="#38BDF8" stop-opacity="0.35" />
+      <stop offset="1" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowB" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(180 520) rotate(-56.31) scale(220 250)">
+      <stop stop-color="#34D399" stop-opacity="0.22" />
+      <stop offset="1" stop-color="#34D399" stop-opacity="0" />
+    </radialGradient>
+    <filter id="shadow" x="-20" y="-20" width="440" height="320" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="12" />
+      <feOffset dy="18" />
+      <feColorMatrix type="matrix" values="0 0 0 0 0.00784314 0 0 0 0 0.0235294 0 0 0 0 0.0901961 0 0 0 0.44 0" />
+      <feBlend mode="normal" in2="SourceGraphic" result="effect1_dropShadow" />
+    </filter>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)" />
+  <rect width="1200" height="630" fill="url(#glowA)" />
+  <rect width="1200" height="630" fill="url(#glowB)" />
+
+  <circle cx="1040" cy="100" r="136" fill="#38BDF8" fill-opacity="0.08" />
+  <circle cx="190" cy="548" r="150" fill="#34D399" fill-opacity="0.08" />
+
+  <text x="80" y="126" fill="#38BDF8" font-family="Space Grotesk, Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" letter-spacing="3">
+    ARCHI-IT LABS
+  </text>
+  <text x="80" y="224" fill="#FFFFFF" font-family="Space Grotesk, Segoe UI, Arial, sans-serif" font-size="72" font-weight="700" letter-spacing="-2">
+    Transcript
+  </text>
+  <text x="80" y="282" fill="#CBD5E1" font-family="IBM Plex Sans, Segoe UI, Arial, sans-serif" font-size="28" font-weight="400">
+    Audio in. Clear transcript out.
+  </text>
+  <text x="80" y="336" fill="#94A3B8" font-family="IBM Plex Sans, Segoe UI, Arial, sans-serif" font-size="22" font-weight="400">
+    Local transcription, summaries, and exports
+  </text>
+
+  <g filter="url(#shadow)">
+    <rect x="560" y="96" width="560" height="402" rx="32" fill="#0F172A" fill-opacity="0.94" stroke="#1F2937" />
+    <rect x="592" y="124" width="496" height="26" rx="13" fill="#111827" />
+    <circle cx="616" cy="137" r="5" fill="#38BDF8" />
+    <circle cx="636" cy="137" r="5" fill="#34D399" />
+    <circle cx="656" cy="137" r="5" fill="#F59E0B" />
+    <rect x="592" y="174" width="220" height="126" rx="18" fill="#E5E7EB" />
+    <rect x="828" y="174" width="260" height="126" rx="18" fill="#E5E7EB" />
+    <rect x="592" y="316" width="496" height="150" rx="18" fill="#E5E7EB" />
+
+    <rect x="610" y="196" width="88" height="12" rx="6" fill="#0F172A" fill-opacity="0.14" />
+    <rect x="610" y="222" width="120" height="10" rx="5" fill="#0F172A" fill-opacity="0.16" />
+    <rect x="610" y="242" width="168" height="10" rx="5" fill="#0F172A" fill-opacity="0.16" />
+    <rect x="610" y="262" width="140" height="10" rx="5" fill="#0F172A" fill-opacity="0.16" />
+
+    <rect x="848" y="196" width="100" height="12" rx="6" fill="#0F172A" fill-opacity="0.14" />
+    <rect x="848" y="222" width="180" height="10" rx="5" fill="#0F172A" fill-opacity="0.16" />
+    <rect x="848" y="242" width="206" height="10" rx="5" fill="#0F172A" fill-opacity="0.16" />
+    <rect x="848" y="262" width="150" height="10" rx="5" fill="#0F172A" fill-opacity="0.16" />
+
+    <rect x="612" y="338" width="220" height="12" rx="6" fill="#0F172A" fill-opacity="0.14" />
+    <rect x="612" y="368" width="404" height="10" rx="5" fill="#0F172A" fill-opacity="0.16" />
+    <rect x="612" y="392" width="360" height="10" rx="5" fill="#0F172A" fill-opacity="0.16" />
+    <rect x="612" y="416" width="438" height="10" rx="5" fill="#0F172A" fill-opacity="0.16" />
+    <rect x="612" y="440" width="282" height="10" rx="5" fill="#0F172A" fill-opacity="0.16" />
+  </g>
+
+  <g>
+    <rect x="80" y="392" width="120" height="36" rx="18" fill="url(#accent)" />
+    <text x="107" y="416" fill="#FFFFFF" font-family="IBM Plex Sans, Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" letter-spacing="1">
+      LOCAL FIRST
+    </text>
+
+    <rect x="214" y="392" width="160" height="36" rx="18" fill="#111827" stroke="#334155" />
+    <text x="242" y="416" fill="#E2E8F0" font-family="IBM Plex Sans, Segoe UI, Arial, sans-serif" font-size="16" font-weight="600">
+      Whisper / Faster-Whisper
+    </text>
+
+    <rect x="80" y="446" width="160" height="36" rx="18" fill="#111827" stroke="#334155" />
+    <text x="108" y="470" fill="#E2E8F0" font-family="IBM Plex Sans, Segoe UI, Arial, sans-serif" font-size="16" font-weight="600">
+      TXT + Markdown
+    </text>
+
+    <rect x="254" y="446" width="136" height="36" rx="18" fill="#111827" stroke="#334155" />
+    <text x="286" y="470" fill="#E2E8F0" font-family="IBM Plex Sans, Segoe UI, Arial, sans-serif" font-size="16" font-weight="600">
+      SRT + JSON
+    </text>
+  </g>
+</svg>

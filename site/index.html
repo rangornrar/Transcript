@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Transcript turns audio and video into clear transcripts, summaries, and exports for Archi-IT Labs."
+    />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="theme-color" content="#020617" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="canonical" href="https://transcript.archi-it.fr/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Transcript" />
+    <meta
+      property="og:title"
+      content="Transcript | Archi-IT Labs"
+    />
+    <meta
+      property="og:description"
+      content="Transcript turns audio and video into clear transcripts, summaries, and exports for Archi-IT Labs."
+    />
+    <meta property="og:url" content="https://transcript.archi-it.fr/" />
+    <meta property="og:image" content="https://transcript.archi-it.fr/og-image.svg" />
+    <meta
+      property="og:image:alt"
+      content="Transcript | Archi-IT Labs"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Transcript | Archi-IT Labs"
+    />
+    <meta
+      name="twitter:description"
+      content="Transcript turns audio and video into clear transcripts, summaries, and exports for Archi-IT Labs."
+    />
+    <meta name="twitter:image" content="https://transcript.archi-it.fr/og-image.svg" />
+    <title>Transcript | Archi-IT Labs</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <div class="page-noise" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <div class="site-shell header-inner">
+        <a class="brand" href="#home" aria-label="Transcript Archi-IT Labs">
+          <span>Transcript</span>
+          <small>v9.5</small>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary navigation">
+          <a href="#why" data-i18n="nav.why">Why</a>
+          <a href="#screenshots" data-i18n="nav.screenshots">Screenshots</a>
+          <a href="#workflow" data-i18n="nav.workflow">Workflow</a>
+          <a href="#faq" data-i18n="nav.faq">FAQ</a>
+        </nav>
+
+        <div class="header-actions">
+          <div class="lang-switch" role="group" aria-label="Language">
+            <span class="sr-only" data-i18n="lang.label">Language</span>
+            <button type="button" data-lang="en">EN</button>
+            <button type="button" data-lang="fr">FR</button>
+            <button type="button" data-lang="es">ES</button>
+            <button type="button" data-lang="de">DE</button>
+          </div>
+          <a
+            class="button button-primary"
+            href="https://github.com/rangornrar/Transcript"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="actions.github"
+            >GitHub</a
+          >
+          <button class="mobile-nav-toggle" aria-expanded="false" aria-controls="primary-navigation" aria-label="Menu">
+            <span class="hamburger"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="content">
+      <section class="hero" id="home">
+        <div class="site-shell hero-grid">
+          <div class="hero-copy reveal">
+            <p class="eyebrow">Archi-IT Labs</p>
+            <h1 data-i18n="hero.title">Audio in. Clear transcript out.</h1>
+            <p class="lead" data-i18n="hero.lead">
+              Transcript turns local audio and video files into clean transcripts, summaries, and exports you can use right away.
+            </p>
+            <div class="hero-actions">
+              <a
+                class="button button-primary"
+                href="https://github.com/rangornrar/Transcript"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="actions.github"
+                >Get Started</a
+              >
+              <a class="button button-secondary" href="#screenshots" data-i18n="actions.screenshots"
+                >Screenshots</a
+              >
+            </div>
+            <div class="pill-row" aria-label="Key features">
+              <span class="pill" data-i18n="hero.chips.0">Local-first</span>
+              <span class="pill" data-i18n="hero.chips.1">Whisper / Faster-Whisper</span>
+              <span class="pill" data-i18n="hero.chips.2">Optional diarization</span>
+              <span class="pill" data-i18n="hero.chips.3">TXT, MD, Report, SRT, JSON</span>
+            </div>
+          </div>
+
+          <div class="hero-visual reveal">
+            <figure class="media-card media-card--hero">
+              <span class="media-badge" data-i18n="hero.badge">Real app screenshot</span>
+              <a
+                href="./assets/screenshots/transcript-ready.png"
+                aria-label="Open ready screenshot"
+                class="lightbox-trigger"
+              >
+                <img
+                  src="./assets/screenshots/transcript-ready.png"
+                  alt="Transcript ready view"
+                  fetchpriority="high"
+                />
+              </a>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--soft" id="why">
+        <div class="site-shell">
+          <div class="section-heading reveal">
+            <p class="eyebrow" data-i18n="why.eyebrow">Why</p>
+            <h2 data-i18n="why.title">Keep the work useful, not the noise.</h2>
+            <p data-i18n="why.lead">
+              Transcript stays focused on the part that matters: turn spoken material into something you can read, send, archive, and reuse.
+            </p>
+          </div>
+
+          <div class="card-grid reveal">
+            <article class="info-card">
+              <span class="card-index">01</span>
+              <h3 data-i18n="why.items.0.title">Read faster</h3>
+              <p data-i18n="why.items.0.text">
+                Short copy, clear hierarchy, and the useful answer first.
+              </p>
+            </article>
+            <article class="info-card">
+              <span class="card-index">02</span>
+              <h3 data-i18n="why.items.1.title">Keep the structure</h3>
+              <p data-i18n="why.items.1.text">
+                A transcript stays usable as a summary, report, or archived reference.
+              </p>
+            </article>
+            <article class="info-card">
+              <span class="card-index">03</span>
+              <h3 data-i18n="why.items.2.title">Work locally</h3>
+              <p data-i18n="why.items.2.text">
+                The app stays on your machine and uses local engines when they are available.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="screenshots">
+        <div class="site-shell">
+          <div class="section-heading reveal">
+            <p class="eyebrow" data-i18n="screenshots.eyebrow">Screenshots</p>
+            <h2 data-i18n="screenshots.title">Workspace in action.</h2>
+            <p data-i18n="screenshots.lead">
+              Setup, processing, and export are shown at a glance.
+            </p>
+          </div>
+
+          <div class="gallery-grid reveal">
+            <article class="gallery-card">
+              <a
+                href="./assets/screenshots/transcript-ready.png"
+                class="lightbox-trigger"
+              >
+                <img
+                  src="./assets/screenshots/transcript-ready.png"
+                  alt="Transcript ready view"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </a>
+              <div class="gallery-copy">
+                <span class="card-index">01</span>
+                <h3 data-i18n="screenshots.cards.0.title">Ready</h3>
+                <p data-i18n="screenshots.cards.0.text">
+                  Settings, file queue, and log before launch.
+                </p>
+              </div>
+            </article>
+
+            <article class="gallery-card">
+              <a
+                href="./assets/screenshots/transcript-processing.png"
+                class="lightbox-trigger"
+              >
+                <img
+                  src="./assets/screenshots/transcript-processing.png"
+                  alt="Transcript processing view"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </a>
+              <div class="gallery-copy">
+                <span class="card-index">02</span>
+                <h3 data-i18n="screenshots.cards.1.title">Processing</h3>
+                <p data-i18n="screenshots.cards.1.text">
+                  Live status, progress, and engine feedback during the run.
+                </p>
+              </div>
+            </article>
+
+            <article class="gallery-card">
+              <a
+                href="./assets/screenshots/transcript-result.png"
+                class="lightbox-trigger"
+              >
+                <img
+                  src="./assets/screenshots/transcript-result.png"
+                  alt="Transcript result view"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </a>
+              <div class="gallery-copy">
+                <span class="card-index">03</span>
+                <h3 data-i18n="screenshots.cards.2.title">Done</h3>
+                <p data-i18n="screenshots.cards.2.text">
+                  Outputs, logs, and open-folder actions when the export is ready.
+                </p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--soft" id="workflow">
+        <div class="site-shell">
+          <div class="section-heading reveal">
+            <p class="eyebrow" data-i18n="workflow.eyebrow">Workflow</p>
+            <h2 data-i18n="workflow.title">A short path from audio to output.</h2>
+            <p data-i18n="workflow.lead">
+              The app keeps the path simple: add media, choose the setup, process locally, and export the result.
+            </p>
+          </div>
+
+          <div class="workflow-grid reveal">
+            <article class="workflow-card">
+              <span class="card-index">01</span>
+              <h3 data-i18n="workflow.steps.0.title">Add media</h3>
+              <p data-i18n="workflow.steps.0.text">
+                Drop in audio or video files from a meeting, interview, or session.
+              </p>
+            </article>
+
+            <article class="workflow-card">
+              <span class="card-index">02</span>
+              <h3 data-i18n="workflow.steps.1.title">Choose the setup</h3>
+              <p data-i18n="workflow.steps.1.text">
+                Pick the language, engine, preset, audio treatment, and optional speaker separation.
+              </p>
+            </article>
+
+            <article class="workflow-card">
+              <span class="card-index">03</span>
+              <h3 data-i18n="workflow.steps.2.title">Process locally</h3>
+              <p data-i18n="workflow.steps.2.text">
+                Transcript prepares the audio, runs the model, and keeps the work on your machine.
+              </p>
+            </article>
+
+            <article class="workflow-card">
+              <span class="card-index">04</span>
+              <h3 data-i18n="workflow.steps.3.title">Export and open</h3>
+              <p data-i18n="workflow.steps.3.text">
+                Open the transcript or the folder as soon as the export is ready.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="suite">
+        <div class="site-shell">
+          <div class="section-heading reveal">
+            <p class="eyebrow" data-i18n="suite.eyebrow">Suite</p>
+            <h2 data-i18n="suite.title">Part of the Archi-IT Labs suite.</h2>
+            <p data-i18n="suite.lead">
+              Transcript follows the same clear visual language as the rest of the tools and links directly to the Archi-IT hub.
+            </p>
+          </div>
+
+          <div class="suite-grid reveal">
+            <article class="suite-card">
+              <span class="card-index">01</span>
+              <div>
+                <h3 data-i18n="suite.cards.0.title">Archi-IT.fr</h3>
+                <p data-i18n="suite.cards.0.text">
+                  Main hub for products, services, and references.
+                </p>
+              </div>
+              <a
+                class="suite-link"
+                href="https://www.archi-it.fr/"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="suite.cards.0.link"
+                >Visit Archi-IT</a
+              >
+            </article>
+
+            <article class="suite-card">
+              <span class="card-index">02</span>
+              <div>
+                <h3 data-i18n="suite.cards.1.title">WallCraft Pro</h3>
+                <p data-i18n="suite.cards.1.text">
+                  Wallpaper composition for uneven multi-monitor desks.
+                </p>
+              </div>
+              <a
+                class="suite-link"
+                href="https://wallcraft.archi-it.fr/"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="suite.cards.1.link"
+                >Open WallCraft</a
+              >
+            </article>
+
+            <article class="suite-card">
+              <span class="card-index">03</span>
+              <div>
+                <h3 data-i18n="suite.cards.2.title">SnapSlate</h3>
+                <p data-i18n="suite.cards.2.text">
+                  Capture and export Windows procedures without losing structure.
+                </p>
+              </div>
+              <a
+                class="suite-link"
+                href="https://snapslate.archi-it.fr/"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="suite.cards.2.link"
+                >Open SnapSlate</a
+              >
+            </article>
+
+            <article class="suite-card">
+              <span class="card-index">04</span>
+              <div>
+                <h3 data-i18n="suite.cards.3.title">Ko-fi</h3>
+                <p data-i18n="suite.cards.3.text">
+                  Support the work if Transcript saves you time.
+                </p>
+              </div>
+              <a
+                class="suite-link"
+                href="https://ko-fi.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="suite.cards.3.link"
+                >Support Ko-fi</a
+              >
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--soft" id="faq">
+        <div class="site-shell">
+          <div class="section-heading reveal">
+            <p class="eyebrow" data-i18n="faq.eyebrow">FAQ</p>
+            <h2 data-i18n="faq.title">Short answers before you start.</h2>
+            <p data-i18n="faq.lead">
+              A few direct answers for the most common questions.
+            </p>
+          </div>
+
+          <div class="faq-grid reveal">
+            <article class="faq-card">
+              <button class="faq-question" aria-expanded="false">
+                <h3 data-i18n="faq.items.0.q">Does Transcript need the cloud?</h3>
+                <span class="faq-icon" aria-hidden="true"></span>
+              </button>
+              <div class="faq-answer">
+                <p data-i18n="faq.items.0.a">
+                  No. It is local-first and uses local engines when they are available.
+                </p>
+              </div>
+            </article>
+
+            <article class="faq-card">
+              <button class="faq-question" aria-expanded="false">
+                <h3 data-i18n="faq.items.1.q">Which files are supported?</h3>
+                <span class="faq-icon" aria-hidden="true"></span>
+              </button>
+              <div class="faq-answer">
+                <p data-i18n="faq.items.1.a">
+                  Audio and video files such as MP3, WAV, M4A, MP4, MKV, FLAC, and WEBM.
+                </p>
+              </div>
+            </article>
+
+            <article class="faq-card">
+              <button class="faq-question" aria-expanded="false">
+                <h3 data-i18n="faq.items.2.q">What can it export?</h3>
+                <span class="faq-icon" aria-hidden="true"></span>
+              </button>
+              <div class="faq-answer">
+                <p data-i18n="faq.items.2.a">
+                  Structured TXT, raw TXT, Markdown, report, SRT, and JSON.
+                </p>
+              </div>
+            </article>
+
+            <article class="faq-card">
+              <button class="faq-question" aria-expanded="false">
+                <h3 data-i18n="faq.items.3.q">Does Transcript separate speakers?</h3>
+                <span class="faq-icon" aria-hidden="true"></span>
+              </button>
+              <div class="faq-answer">
+                <p data-i18n="faq.items.3.a">
+                  Yes. When diarization is enabled, Transcript can split voices and keep the transcript easier to read.
+                </p>
+              </div>
+            </article>
+
+            <article class="faq-card">
+              <button class="faq-question" aria-expanded="false">
+                <h3 data-i18n="faq.items.4.q">Is Transcript part of Archi-IT Labs?</h3>
+                <span class="faq-icon" aria-hidden="true"></span>
+              </button>
+              <div class="faq-answer">
+                <p data-i18n="faq.items.4.a">
+                  Yes. It follows the same sober design language as WallCraft Pro and SnapSlate.
+                </p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="ready">
+        <div class="site-shell">
+          <div class="cta-panel reveal">
+            <div class="cta-content">
+              <p class="eyebrow" data-i18n="cta.eyebrow">Ready</p>
+              <h2 data-i18n="cta.title">Ready to fit into your workflow?</h2>
+              <p class="lead" data-i18n="cta.lead">
+                Open the source, check the suite, and support the project if it saves you time.
+              </p>
+            </div>
+            <div class="cta-actions">
+              <a
+                class="button button-primary"
+                href="https://github.com/rangornrar/Transcript"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="cta.primary"
+                >GitHub</a
+              >
+              <a
+                class="button button-secondary"
+                href="https://ko-fi.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="cta.tertiary"
+                >Support</a
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-shell footer-inner reveal">
+        <div class="footer-copy">
+          <p data-i18n="footer.lead">
+            Transcript is a local transcription tool from Archi-IT Labs.
+          </p>
+        </div>
+        <div class="footer-links">
+          <a href="https://www.archi-it.fr/" target="_blank" rel="noopener noreferrer"
+            >Archi-IT</a
+          >
+          <a
+            href="https://github.com/rangornrar/Transcript"
+            target="_blank"
+            rel="noopener noreferrer"
+            >GitHub</a
+          >
+          <a href="https://ko-fi.com/" target="_blank" rel="noopener noreferrer">Ko-fi</a>
+        </div>
+      </div>
+    </footer>
+
+    <div class="lightbox" aria-hidden="true" role="dialog">
+      <button class="lightbox-close" aria-label="Close lightbox">&times;</button>
+      <img class="lightbox-image" src="" alt="" />
+    </div>
+  </body>
+</html>

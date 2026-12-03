@@ -1,0 +1,34 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.transcript/
+.venv/
+venv/
+offline_wheels_diarization/
+*.log
+*.tmp
+.claude_tmp/
+
+# Sorties et paramètres propres au poste de travail
+/settings*.json
+
+# Empaquetage V13 (artefacts régénérés par scripts/build_v13.ps1)
+/versions/13.0.0/build/
+/versions/13.0.0/dist/
+/versions/13.0.0/vendor/
+/versions/13.0.0/models/
+/versions/13.0.0/licenses/python/
+/versions/13.0.0/licenses/ffmpeg/
+
+# Ajouts sprint 1 (03/12/2026)
+*.egg-info/
+captures/
+test-results.xml
+*.db
+*.wav
+*.m4a
+*.mp3
+*.mp4
+/.transcript/

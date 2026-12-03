@@ -1,0 +1,28 @@
+CONTRAT DE LICENCE UTILISATEUR FINAL — TRANSCRIPT
+(MODÈLE À FAIRE VALIDER PAR UN JURISTE AVANT TOUTE VENTE)
+
+1. Objet. Le présent contrat accorde à l'utilisateur une licence non exclusive et non
+   transférable d'utilisation du logiciel Transcript (« le Logiciel »), selon l'offre achetée.
+
+2. Composants tiers. Le Logiciel intègre des composants libres listés dans le fichier
+   THIRD_PARTY_NOTICES.md et le dossier « licenses ». Ces composants restent soumis à leurs
+   propres licences, qui prévalent sur le présent contrat pour ce qui les concerne. En
+   particulier, l'utilisateur peut remplacer les bibliothèques Qt/PySide6 et FFmpeg,
+   distribuées sous LGPL, par des versions compatibles, et faire de l'ingénierie inverse
+   dans la mesure nécessaire à cette fin et au débogage de ces modifications.
+
+3. Traitement local. Les fichiers audio et les transcriptions sont traités sur l'ordinateur
+   de l'utilisateur. Le Logiciel n'envoie aucun contenu à l'éditeur ni à un tiers.
+
+4. Profils vocaux. La fonction « voix mémorisées » enregistre des empreintes vocales sur
+   l'ordinateur de l'utilisateur. Lorsqu'elle sert à identifier des personnes, l'utilisateur
+   est responsable de disposer d'une base légale (notamment le consentement des personnes
+   concernées) au titre du RGPD.
+
+5. Restrictions. Sauf disposition contraire d'une licence tierce ou de la loi, il est interdit
+   de revendre, louer ou redistribuer le Logiciel.
+
+6. Garantie. Le Logiciel est fourni « en l'état ». Les transcriptions automatiques peuvent
+   contenir des erreurs et doivent être relues.
+
+7. Droit applicable. Droit français. [À compléter : éditeur, SIREN, adresse, contact.]

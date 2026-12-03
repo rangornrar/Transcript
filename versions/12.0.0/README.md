@@ -1,0 +1,104 @@
+# Transcript V12 — 12.0.0
+
+Application de bureau Windows locale pour transcrire des fichiers audio/vidéo et le microphone, en français ou en anglais explicitement choisis. Faster-Whisper est le moteur principal. L’application traite une file séquentielle dans un processus séparé, peut distinguer les intervenants, conserve un historique local et exporte en TXT, DOCX, PDF et CSV.
+
+La V12 est entièrement isolée sous `versions/12.0.0`. Elle ne modifie aucune ancienne version. Les données, réglages et modèles sont stockés hors du code afin de permettre une mise à jour ou un retour arrière sans perte.
+
+## Installation Windows
+
+Prérequis : Windows 10/11 64 bits, Python 3.11, FFmpeg/FFprobe dans le `PATH`. Un processeur seul est supporté ; une carte NVIDIA CUDA est optionnelle.
+
+Depuis PowerShell, dans ce dossier :
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\installer_v12.ps1
+```
+
+L’installation crée uniquement `.venv` dans le dossier V12 et installe l’interface, Faster-Whisper, la diarisation, le microphone, les exporteurs et les tests. Pour ajouter le moteur OpenAI Whisper de compatibilité :
+
+```powershell
+.\installer_v12.ps1 -IncludeOpenAI
+```
+
+## Démarrage
+
+Double-cliquer sur `lancer_v12.bat`, ou lancer :
+
+```powershell
+.\.venv\Scripts\python.exe run_v12.py
+```
+
+Flux recommandé :
+
+1. Ouvrir **Réglages**, choisir Français ou English, le modèle, le matériel et les exports.
+2. Ajouter un ou plusieurs fichiers.
+3. Cliquer sur **Démarrer la transcription**.
+4. Confirmer le téléchargement si le modèle demandé n’existe pas localement. Aucun téléchargement n’est silencieux.
+5. Relire/corriger le résultat. Un enregistrement corrigé produit de nouveaux fichiers suffixés `__corrige` ; les exports existants ne sont pas écrasés.
+
+TXT reste toujours activé. DOCX, PDF et CSV sont optionnels. Le traitement est local ; aucun audio n’est envoyé vers un service en ligne.
+
+## Modèles et accélération
+
+Les caches existants sont découverts en lecture seule :
+
+- `%USERPROFILE%\.cache\whisper`
+- `%USERPROFILE%\.cache\huggingface\hub`
+- `%LOCALAPPDATA%\TranscriptPro\models`
+
+Les poids ne sont ni déplacés ni recopiés. Le modèle par défaut est `large-v3-turbo`. Pour les machines modestes, `small` ou `medium` réduit la mémoire requise. Le mode automatique utilise CUDA/float16 uniquement si CTranslate2 détecte un périphérique **et** si les DLL CUDA/cuDNN requises sont chargeables ; sinon il utilise CPU/int8. Une demande CUDA explicite ne bascule jamais silencieusement vers le CPU.
+
+## Données et isolation
+
+Emplacements Windows par défaut :
+
+- base V12 : `%LOCALAPPDATA%\TranscriptPro\data\v12\projects-v12.db`
+- réglages : `%APPDATA%\TranscriptPro\settings.json`
+- modèles gérés : `%LOCALAPPDATA%\TranscriptPro\models`
+- journaux : `%LOCALAPPDATA%\TranscriptPro\logs`
+- temporaires : `%LOCALAPPDATA%\TranscriptPro\tmp`
+
+`TRANSCRIPTPRO_HOME` remplace tous ces emplacements pour un test isolé ou un mode portable volontaire. Les sorties sont, par défaut, créées à côté du média source avec un nom non destructif.
+
+## Migration d’un historique existant
+
+L’import est opt-in, additif et idempotent. La source SQLite est ouverte en lecture seule et reste inchangée :
+
+```powershell
+.\.venv\Scripts\python.exe scripts\migrate_legacy.py --source ..\..\.transcript
+.\.venv\Scripts\python.exe scripts\migrate_legacy.py --source ..\..\.transcript --execute
+```
+
+La première commande inventorie seulement ; la seconde importe. Les anciens travaux dont la langue était `auto` sont marqués comme nécessitant une confirmation FR/EN avant toute reprise.
+
+## Vérification
+
+```powershell
+.\verifier_v12.ps1
+.\verifier_v12.ps1 -RealAudio
+```
+
+La première commande exécute les tests automatisés et un démarrage court de l’interface. `-RealAudio` ajoute une inférence Faster-Whisper réelle sur un WAV généré localement. La QA visuelle se trouve dans `design-qa.md`.
+
+## Mise à jour et retour arrière
+
+Chaque livraison doit être installée dans un nouveau dossier `versions/<version>`. Ne pas remplacer `12.0.0`. Les données externes restent partagées uniquement via leurs schémas versionnés ; les anciens lanceurs restent intacts.
+
+Pour revenir en arrière, fermer V12 et relancer l’ancien lanceur. Pour un retour arrière totalement isolé, définir `TRANSCRIPTPRO_HOME` vers un autre dossier avant le lancement. Ne jamais supprimer la base ou les modèles pour désinstaller seulement le code.
+
+## Limites connues de 12.0.0
+
+- La file traite un fichier à la fois afin de stabiliser mémoire et GPU.
+- La diarisation locale est indicative ; des voix très proches, du chevauchement ou un son dégradé réduisent sa précision.
+- Le microphone dépend du périphérique d’entrée Windows et de l’autorisation système.
+- FFmpeg doit être accessible dans le `PATH` pour les formats vidéo et les fichiers longs.
+- Les fichiers jusqu’à 2 h 30 sont découpés en segments temporaires ; l’espace disque libre doit être supérieur à la taille du média et de ses WAV intermédiaires.
+- OpenAI Whisper est un moteur de compatibilité optionnel, pas le chemin principal.
+- CTranslate2 est verrouillé sur la branche Windows 4.4. Sur la machine de validation, la RTX 3080 est visible mais les DLL `cublas64_12.dll` et `cudnn_ops_infer64_8.dll` ne sont pas installées ; le mode automatique choisit donc CPU/int8. Installer un runtime NVIDIA compatible est nécessaire avant d’activer CUDA.
+
+## Architecture et licences
+
+Les paramètres d’un lot sont figés dans un `JobSpec` immuable. L’interface ne charge pas les modèles : un worker `multiprocessing` séparé gère FFmpeg, ASR, diarisation et exports, avec événements structurés et annulation coopérative.
+
+Voir `docs/ARCHITECTURE_CIBLE_V12.md`, `docs/LICENCES_V12.md` et `THIRD_PARTY_NOTICES.md` à la racine du dépôt. PySide6 impose le respect de la LGPL ; FFmpeg et les modèles possèdent leurs propres conditions de redistribution.

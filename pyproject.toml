@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "transcript-v11"
+version = "11.0.0"
+description = "Application desktop locale de transcription audio et vidéo"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+whisper = ["openai-whisper>=20231117"]
+transformers = ["transformers>=5.0.0", "accelerate>=1.0.0"]
+live = ["sounddevice>=0.5"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10"]
+
+[project.scripts]
+transcript-v11 = "transcription_app.ui.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests_v10"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

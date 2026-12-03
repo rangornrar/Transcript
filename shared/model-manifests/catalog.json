@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "models": [
+    {
+      "alias": "large-v3-turbo",
+      "backend": "faster-whisper",
+      "repository": "dropbox-dash/faster-whisper-large-v3-turbo",
+      "languages": ["fr", "en"],
+      "license": "MIT",
+      "recommended": true
+    },
+    {
+      "alias": "large-v3",
+      "backend": "faster-whisper",
+      "repository": "Systran/faster-whisper-large-v3",
+      "languages": ["fr", "en"],
+      "license": "MIT",
+      "recommended": false
+    },
+    {
+      "alias": "medium",
+      "backend": "openai-whisper",
+      "filename": "medium.pt",
+      "languages": ["fr", "en"],
+      "license": "MIT",
+      "recommended": false
+    },
+    {
+      "alias": "large-v3",
+      "backend": "openai-whisper",
+      "filename": "large-v3.pt",
+      "languages": ["fr", "en"],
+      "license": "MIT",
+      "recommended": false
+    }
+  ]
+}

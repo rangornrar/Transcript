@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "transcript-v12"
+version = "12.2.2"
+description = "Application Windows locale de transcription audio et video"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "PySide6>=6.8,<7",
+  "python-docx>=1.1,<2",
+  "reportlab>=4.2,<5",
+]
+
+[project.optional-dependencies]
+asr = [
+  "faster-whisper>=1.1,<2",
+  "ctranslate2>=4.4,<4.5",
+]
+openai-compat = ["openai-whisper>=20231117"]
+diarization = [
+  "numpy>=1.26,<2",
+  "scikit-learn>=1.5,<2",
+  "librosa>=0.10,<1",
+  "torch>=2.2,<2.3",
+  "resemblyzer>=0.1.4,<1",
+]
+microphone = ["sounddevice>=0.5,<1"]
+runtime = [
+  "setuptools>=77,<81",
+  "faster-whisper>=1.1,<2",
+  "ctranslate2>=4.4,<4.5",
+  "numpy>=1.26,<2",
+  "scikit-learn>=1.5,<2",
+  "librosa>=0.10,<1",
+  "torch>=2.2,<2.3",
+  "resemblyzer>=0.1.4,<1",
+  "sounddevice>=0.5,<1",
+]
+test = ["pytest>=8,<9", "pypdf>=5,<7"]
+dev = ["ruff>=0.9,<1", "pyinstaller>=6,<7"]
+
+[project.scripts]
+transcript-v12 = "transcript_v12.presentation.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
