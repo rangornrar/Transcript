@@ -131,6 +131,13 @@ class TranscriptionWorker:
             raise RuntimeError("worker is not running")
         self._commands.put(job.to_message())
 
+    def rediarize(self, payload: dict[str, Any]) -> None:
+        """Relance la séparation des voix (message « rediarize »)."""
+
+        if not self.is_alive:
+            raise RuntimeError("worker is not running")
+        self._commands.put(_message("rediarize", **payload))
+
     def cancel(self, job_id: str) -> None:
         if not self.is_alive:
             raise RuntimeError("worker is not running")
@@ -179,7 +186,7 @@ def _listen_for_commands(commands: Any, state: _ControlState) -> None:
     while not state.shutdown.is_set():
         command = commands.get()
         kind = command.get("type")
-        if kind == "submit":
+        if kind in {"submit", "rediarize"}:
             state.pending.put(command)
         elif kind == "cancel":
             job_id = str(command.get("job_id", ""))
@@ -267,7 +274,10 @@ def worker_process_main(commands: Any, events: Any, settings: WorkerSettings) ->
             return state.shutdown.is_set() or state.cancelled(job_id)
 
         if pipeline is not None:
-            _run_pipeline_job(pipeline, selection, command, events, cancelled)
+            if command.get("type") == "rediarize":
+                _run_rediarize_job(pipeline, command, events, cancelled)
+            else:
+                _run_pipeline_job(pipeline, selection, command, events, cancelled)
             _finish_job(state, job_id)
             continue
         try:
@@ -382,22 +392,11 @@ def worker_process_main(commands: Any, events: Any, settings: WorkerSettings) ->
     events.put(_message("worker_stopped"))
 
 
-def _run_pipeline_job(
-    pipeline: TranscriptionPipeline,
-    selection: Any,
-    command: dict[str, Any],
-    events: Any,
-    cancelled: Any,
-) -> None:
-    job_id = str(command["job_id"])
-    source = Path(str(command["input_path"]))
-    language = validate_language(str(command["language"]))
-    exports = tuple(str(value).lower() for value in command.get("exports", ("txt",)))
-    output_dir = Path(str(command["output_dir"])) if command.get("output_dir") else source.parent
+def _request_from_command(command: dict[str, Any]) -> PipelineRequest:
     speaker_count = command.get("speaker_count")
-    request = PipelineRequest(
-        source=source,
-        language=language,
+    return PipelineRequest(
+        source=Path(str(command["input_path"])),
+        language=validate_language(str(command["language"])),
         profile=str(command.get("profile", "prudent")),
         enhancement=str(command.get("enhancement", "prudent")),
         vocabulary=tuple(command.get("vocabulary") or ()),
@@ -410,6 +409,8 @@ def _run_pipeline_job(
         max_speakers=command.get("max_speakers"),
     )
 
+
+def _progress_reporter(events: Any, job_id: str) -> Any:
     def progress(stage: str, value: float, detail: str) -> None:
         events.put(
             _message(
@@ -421,17 +422,76 @@ def _run_pipeline_job(
             )
         )
 
-    try:
-        result = pipeline.run(request, progress=progress, cancelled=cancelled)
-        progress("export", 0.96, "Écriture des fichiers")
-        raw = tuple(Segment.from_dict(item) for item in result["raw_segments"])
-        final = tuple(Segment.from_dict(item) for item in result["final_segments"])
-        output_paths = [
+    return progress
+
+
+def _failure(job_id: str, exc: BaseException) -> dict[str, Any]:
+    return _message(
+        "job_failed",
+        job_id=job_id,
+        error=str(exc),
+        exception=type(exc).__name__,
+        traceback="".join(traceback.format_exception(exc))[-4000:],
+    )
+
+
+def _export_formats(
+    document: TranscriptDocument,
+    output_dir: Path,
+    formats: tuple[str, ...],
+    stem: str,
+    warnings: list[str],
+) -> list[str]:
+    """Exporte chaque format ; un format en échec devient un avertissement, pas une perte."""
+
+    paths: list[str] = []
+    for format_name in formats:
+        try:
+            paths.append(str(export_document(document, output_dir, format_name, stem=stem)))
+        except Exception as exc:  # noqa: BLE001
+            warnings.append(f"Export {format_name.upper()} impossible : {exc}")
+    return paths
+
+
+def _run_pipeline_job(
+    pipeline: TranscriptionPipeline,
+    selection: Any,
+    command: dict[str, Any],
+    events: Any,
+    cancelled: Any,
+) -> None:
+    job_id = str(command["job_id"])
+    request = _request_from_command(command)
+    source, language = request.source, request.language
+    exports = tuple(str(value).lower() for value in command.get("exports", ("txt",)))
+    output_dir = Path(str(command["output_dir"])) if command.get("output_dir") else source.parent
+    progress = _progress_reporter(events, job_id)
+    raw_paths: list[str] = []
+
+    def checkpoint(partial: dict[str, Any]) -> None:
+        # Point de reprise : la transcription brute est écrite sur disque et
+        # enregistrée dans l'historique avant la séparation des voix.
+        raw = tuple(Segment.from_dict(item) for item in partial["raw_segments"])
+        raw_paths.append(
             str(export_document(_export_document(source, raw, language), output_dir, "txt", stem=f"{source.stem}__brut"))
-        ]
-        document = _export_document(source, final, language)
-        for format_name in exports:
-            output_paths.append(str(export_document(document, output_dir, format_name, stem=source.stem)))
+        )
+        partial["source"] = str(source)
+        partial["output_paths"] = list(raw_paths)
+        events.put(_message("job_checkpoint", job_id=job_id, result=partial))
+
+    try:
+        result = pipeline.run(request, progress=progress, cancelled=cancelled, checkpoint=checkpoint)
+        progress("export", 0.96, "Écriture des fichiers")
+        warnings: list[str] = result["metadata"].setdefault("warnings", [])
+        if not raw_paths:
+            raw = tuple(Segment.from_dict(item) for item in result["raw_segments"])
+            raw_paths.extend(
+                _export_formats(_export_document(source, raw, language), output_dir, ("txt",), f"{source.stem}__brut", warnings)
+            )
+        final = tuple(Segment.from_dict(item) for item in result["final_segments"])
+        output_paths = raw_paths + _export_formats(
+            _export_document(source, final, language), output_dir, exports, source.stem, warnings
+        )
         result["output_paths"] = output_paths
         result["source"] = str(source)
         result["metadata"]["fallback_reason"] = selection.fallback_reason
@@ -440,15 +500,47 @@ def _run_pipeline_job(
     except TranscriptionCancelled:
         events.put(_message("job_cancelled", job_id=job_id))
     except Exception as exc:
-        events.put(
-            _message(
-                "job_failed",
-                job_id=job_id,
-                error=str(exc),
-                exception=type(exc).__name__,
-                traceback="".join(traceback.format_exception(exc))[-4000:],
-            )
+        events.put(_failure(job_id, exc))
+
+
+def _run_rediarize_job(
+    pipeline: TranscriptionPipeline,
+    command: dict[str, Any],
+    events: Any,
+    cancelled: Any,
+) -> None:
+    """Relance la séparation des voix sur une transcription déjà enregistrée."""
+
+    job_id = str(command["job_id"])
+    request = _request_from_command({**command, "diarization": True})
+    source, language = request.source, request.language
+    exports = tuple(str(value).lower() for value in command.get("exports", ("txt",)))
+    output_dir = Path(str(command["output_dir"])) if command.get("output_dir") else source.parent
+    progress = _progress_reporter(events, job_id)
+    events.put(_message("job_started", job_id=job_id, backend="séparation des voix", device="", fallback_reason=None))
+    try:
+        raw = [Segment.from_dict(item) for item in command.get("raw_segments") or ()]
+        if not raw:
+            raise RuntimeError("Aucune transcription brute n'est enregistrée pour ce fichier.")
+        result = pipeline.rediarize(
+            request,
+            raw,
+            metadata=dict(command.get("metadata") or {}),
+            progress=progress,
+            cancelled=cancelled,
         )
+        progress("export", 0.96, "Écriture des fichiers")
+        warnings: list[str] = result["metadata"].setdefault("warnings", [])
+        final = tuple(Segment.from_dict(item) for item in result["final_segments"])
+        result["output_paths"] = list(command.get("previous_output_paths") or ()) + _export_formats(
+            _export_document(source, final, language), output_dir, exports, f"{source.stem}__voix", warnings
+        )
+        result["source"] = str(source)
+        events.put(_message("job_completed", job_id=job_id, result=result))
+    except TranscriptionCancelled:
+        events.put(_message("job_cancelled", job_id=job_id))
+    except Exception as exc:
+        events.put(_failure(job_id, exc))
 
 
 def _finish_job(state: _ControlState, job_id: str) -> None:

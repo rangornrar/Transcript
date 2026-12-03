@@ -92,7 +92,17 @@ class TranscriptionPipeline:
         *,
         progress: StageProgress = lambda _stage, _value, _detail: None,
         cancelled: CancelCheck = lambda: False,
+        checkpoint: Callable[[dict[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
+        """Transcrit puis sépare les voix.
+
+        ``checkpoint`` reçoit la transcription brute dès la fin de l'ASR, avant la
+        séparation des voix : une erreur ultérieure ne fait plus perdre le calcul.
+        Un échec de la séparation des voix n'interrompt pas le traitement : le
+        résultat est livré sans intervenants, avec un avertissement, et la
+        séparation peut être relancée (:meth:`rediarize`).
+        """
+
         timings: dict[str, float] = {}
         metadata: dict[str, Any] = {
             "engine": self.backend,
@@ -138,24 +148,28 @@ class TranscriptionPipeline:
             raw_segments = _to_domain(decoded)
             metadata["covered_seconds"] = round(coverage([item.window for item in decoded if item.result.segments]), 1)
 
+            if checkpoint is not None:
+                try:
+                    checkpoint(
+                        {
+                            "language": request.language,
+                            "raw_segments": [segment.to_dict() for segment in raw_segments],
+                            "final_segments": [segment.to_dict() for segment in align(raw_segments, ())],
+                            "speakers": {},
+                            "metadata": {**metadata, "partial": True},
+                        }
+                    )
+                except Exception:  # noqa: BLE001 - la sauvegarde ne doit jamais casser le traitement
+                    LOGGER.exception("checkpoint failed")
+
             speakers: dict[str, dict[str, Any]] = {}
             final_segments: list[Segment]
             if request.diarization and raw_segments:
                 step = time.monotonic()
-                output = self._diarize(raw_audio, request, progress, cancelled, metadata)
+                final_segments, speakers = self._speaker_stage(
+                    raw_audio, raw_segments, request, progress, cancelled, metadata, strict=False
+                )
                 timings["diarization"] = time.monotonic() - step
-                if output is not None and output.turns:
-                    aligned = align(raw_segments, output.turns)
-                    final_segments, mapping = renumber_speakers(aligned)
-                    final_segments, speakers = self._name_speakers(final_segments, mapping, output)
-                    metadata["diarization"] = {
-                        "backend": output.backend,
-                        "device": output.device,
-                        "speakers": len(speakers),
-                        "overlap_seconds": round(output.overlap_seconds, 1),
-                    }
-                else:
-                    final_segments = align(raw_segments, ())
             else:
                 final_segments = align(raw_segments, ())
             metadata["timings"] = {key: round(value, 1) for key, value in timings.items()}
@@ -169,6 +183,92 @@ class TranscriptionPipeline:
             }
         finally:
             cleanup_prepared(prepared, self.workspace)
+
+    def rediarize(
+        self,
+        request: PipelineRequest,
+        raw_segments: Sequence[Segment],
+        *,
+        metadata: dict[str, Any] | None = None,
+        progress: StageProgress = lambda _stage, _value, _detail: None,
+        cancelled: CancelCheck = lambda: False,
+    ) -> dict[str, Any]:
+        """Relance la seule séparation des voix sur une transcription existante."""
+
+        started = time.monotonic()
+        details: dict[str, Any] = {**(metadata or {})}
+        details["warnings"] = [
+            warning for warning in details.get("warnings", []) if "voix" not in str(warning).casefold()
+        ]
+        details.pop("diarization_error", None)
+        details.pop("partial", None)
+        prepared = None
+        try:
+            progress("audio", 0.0, "Décodage du média")
+            prepared = prepare_full_audio(
+                request.source,
+                workspace=self.workspace,
+                enhancement="off",
+                ffmpeg=self.ffmpeg,
+                ffprobe=self.ffprobe,
+                progress=lambda value: progress("audio", 0.1 * value, "Décodage du média"),
+                cancelled=cancelled,
+            )
+            raw_audio = load_pcm16_wav(prepared.raw_path)
+            final_segments, speakers = self._speaker_stage(
+                raw_audio, list(raw_segments), request, progress, cancelled, details, strict=True
+            )
+            details.setdefault("timings", {})["diarization"] = round(time.monotonic() - started, 1)
+            details["rediarized"] = True
+            return {
+                "language": request.language,
+                "raw_segments": [segment.to_dict() for segment in raw_segments],
+                "final_segments": [segment.to_dict() for segment in final_segments],
+                "speakers": speakers,
+                "metadata": details,
+            }
+        finally:
+            cleanup_prepared(prepared, self.workspace)
+
+    def _speaker_stage(
+        self,
+        raw_audio: Any,
+        raw_segments: list[Segment],
+        request: PipelineRequest,
+        progress: StageProgress,
+        cancelled: CancelCheck,
+        metadata: dict[str, Any],
+        *,
+        strict: bool,
+    ) -> tuple[list[Segment], dict[str, dict[str, Any]]]:
+        try:
+            output = self._diarize(raw_audio, request, progress, cancelled, metadata)
+        except TranscriptionCancelled:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            if strict:
+                raise
+            LOGGER.exception("speaker separation failed")
+            metadata["diarization_error"] = f"{type(exc).__name__}: {exc}"
+            metadata["warnings"].append(
+                "La séparation des voix a échoué : la transcription est livrée sans intervenants. "
+                "Utilisez « Relancer la séparation des voix » dans la relecture."
+            )
+            return align(raw_segments, ()), {}
+        if output is None or not output.turns:
+            if strict:
+                raise RuntimeError("La séparation des voix n'a produit aucun tour de parole.")
+            return align(raw_segments, ()), {}
+        aligned = align(raw_segments, output.turns)
+        final_segments, mapping = renumber_speakers(aligned)
+        final_segments, speakers = self._name_speakers(final_segments, mapping, output)
+        metadata["diarization"] = {
+            "backend": output.backend,
+            "device": output.device,
+            "speakers": len(speakers),
+            "overlap_seconds": round(output.overlap_seconds, 1),
+        }
+        return final_segments, speakers
 
     # ------------------------------------------------------------------
     def _decode_all(

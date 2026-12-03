@@ -50,6 +50,7 @@ class ApplicationController:
         self._worker: TranscriptionWorker | None = None
         self._worker_config: WorkerSettings | None = None
         self._inflight: set[str] = set()
+        self._rediarizing: set[str] = set()
         self._started_at: dict[str, float] = {}
 
     def add_files(self, paths: Iterable[Path | str]) -> list[PendingFile]:
@@ -131,24 +132,7 @@ class ApplicationController:
         valid, reason = self.preflight()
         if not valid:
             raise RuntimeError(reason)
-        settings = self._worker_settings()
-        if self._worker and self._worker.is_alive:
-            if settings != self._worker_config:
-                # Moteur, modèle ou matériel modifiés : ils sont figés dans le
-                # worker. On ne le remplace que s'il n'a plus rien à traiter.
-                if self.busy():
-                    raise RuntimeError(
-                        "Le moteur, le modèle ou le matériel ont changé pendant qu'une transcription "
-                        "est en cours. Attendez la fin de la file, puis relancez ces fichiers."
-                    )
-                self._worker.shutdown()
-                self._worker = None
-        if not (self._worker and self._worker.is_alive):
-            # Le worker reste ouvert entre deux lots : les fichiers ajoutés
-            # ensuite profitent du modèle déjà chargé.
-            self._worker = TranscriptionWorker(settings)
-            self._worker.start()
-            self._worker_config = settings
+        self._ensure_worker(require_current_settings=True)
         submitted: list[Job] = []
         for item in tuple(self.pending.values()):
             spec = self._job_spec(item.source)
@@ -178,6 +162,82 @@ class ApplicationController:
             submitted.append(job)
         self.pending.clear()
         return submitted
+
+    def _ensure_worker(self, *, require_current_settings: bool) -> None:
+        """Ouvre le worker, ou réutilise celui qui tourne (modèle déjà chargé)."""
+
+        settings = self._worker_settings()
+        if self._worker and self._worker.is_alive:
+            if require_current_settings and settings != self._worker_config:
+                # Moteur, modèle ou matériel modifiés : ils sont figés dans le
+                # worker. On ne le remplace que s'il n'a plus rien à traiter.
+                if self.busy():
+                    raise RuntimeError(
+                        "Le moteur, le modèle ou le matériel ont changé pendant qu'une transcription "
+                        "est en cours. Attendez la fin de la file, puis relancez ces fichiers."
+                    )
+                self._worker.shutdown()
+                self._worker = None
+        if not (self._worker and self._worker.is_alive):
+            self._worker = TranscriptionWorker(settings)
+            self._worker.start()
+            self._worker_config = settings
+
+    def can_rediarize(self, job_id: str) -> tuple[bool, str]:
+        result = self.result(job_id) or {}
+        job = self.jobs.get(job_id)
+        if job is None:
+            return False, "Transcription introuvable."
+        if job_id in self._inflight:
+            return False, "Ce fichier est déjà en cours de traitement."
+        if not result.get("raw_segments"):
+            return False, "Aucune transcription brute n'est enregistrée pour ce fichier (ancienne version ?)."
+        source = Path(str(result.get("source") or job.spec.source))
+        if not source.is_file():
+            return False, f"Le fichier audio d'origine est introuvable : {source}"
+        return True, ""
+
+    def rediarize(
+        self,
+        job_id: str,
+        *,
+        speaker_count: int | None = None,
+        min_speakers: int | None = None,
+        max_speakers: int | None = None,
+        backend: str | None = None,
+    ) -> None:
+        """Relance la seule séparation des voix sur une transcription enregistrée."""
+
+        ok, reason = self.can_rediarize(job_id)
+        if not ok:
+            raise RuntimeError(reason)
+        job = self.jobs[job_id]
+        result = self.result(job_id) or {}
+        self._ensure_worker(require_current_settings=False)
+        self._rediarizing.add(job_id)
+        self._inflight.add(job_id)
+        job.status = JobStatus.DIARIZING
+        job.stage = "Séparation des voix"
+        job.progress = 0.0
+        job.updated_at = time.time()
+        self.store.save_job(job)
+        assert self._worker is not None
+        self._worker.rediarize(
+            {
+                "job_id": job_id,
+                "input_path": str(result.get("source") or job.spec.source),
+                "language": job.spec.language.value,
+                "exports": list(job.spec.exports),
+                "output_dir": str(job.spec.output_dir) if job.spec.output_dir else None,
+                "diarization_backend": backend or self.config.diarization_backend,
+                "speaker_count": speaker_count,
+                "min_speakers": min_speakers,
+                "max_speakers": max_speakers,
+                "raw_segments": result.get("raw_segments") or [],
+                "metadata": result.get("metadata") or {},
+                "previous_output_paths": result.get("output_paths") or [],
+            }
+        )
 
     def is_inflight(self, job_id: str) -> bool:
         return job_id in self._inflight
@@ -290,6 +350,30 @@ class ApplicationController:
         elif kind in {"worker_failed", "worker_stopped"}:
             self._inflight.clear()
         job = self.jobs.get(job_id)
+        if job_id in self._rediarizing and kind in {"job_cancelled", "job_failed"} and job:
+            # La relance a échoué ou a été annulée : le résultat précédent reste valable.
+            self._rediarizing.discard(job_id)
+            job.status = JobStatus.COMPLETED
+            job.stage = "Terminé"
+            job.progress = 1.0
+            job.updated_at = time.time()
+            self.store.save_job(job)
+            return
+        if kind == "job_checkpoint" and job:
+            # Transcription brute disponible avant la séparation des voix.
+            partial = dict(event.get("result") or {})
+            self.results[job_id] = partial
+            self.store.save_result(job_id, partial)
+            return
+        if kind == "job_completed" and job_id in self._rediarizing:
+            self._rediarizing.discard(job_id)
+            previous = self.result(job_id) or {}
+            if previous.get("corrected_segments"):
+                event = dict(event)
+                event["result"] = {
+                    **dict(event.get("result") or {}),
+                    "previous_corrected_segments": previous["corrected_segments"],
+                }
         if kind == "job_started" and job:
             job.status = JobStatus.TRANSCRIBING
             job.stage = "Transcription"

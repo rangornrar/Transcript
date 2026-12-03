@@ -222,3 +222,98 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(perfect.mapping, {"SPK01": "Patrick", "SPK02": "Hélène"})
         collapsed = diarization_errors(reference, [(0.0, 20.0, "SPK01")])
         self.assertAlmostEqual(collapsed.confusion, 0.5, delta=0.03)
+
+
+class _BrokenDiarizer(_FakeDiarizer):
+    def run(self, waveform, request, *, progress, cancelled):  # noqa: ANN001, ANN201
+        raise RuntimeError("[WinError 127] cudnn_engines_precompiled64_9.dll")
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg requis")
+class CheckpointTests(unittest.TestCase):
+    """Sprint 2 : plus aucune transcription perdue à cause de la séparation des voix."""
+
+    def _pipeline(self, root: Path, diarizer) -> TranscriptionPipeline:  # noqa: ANN001
+        pipeline = TranscriptionPipeline(
+            DummyEngine(ASRSettings(backend="dummy", dummy_text="Bonjour à tous, on commence.")),
+            backend="dummy",
+            device="cpu",
+            workspace=root / "tmp",
+            pyannote_dir=root / "pyannote",
+        )
+        pipeline._diarizers["pyannote"] = diarizer
+        pipeline._diarizers["classique"] = diarizer
+        return pipeline
+
+    def test_raw_transcript_is_checkpointed_before_speaker_separation(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            source = root / "a.wav"
+            _write_wav(source, 15.0)
+            order = []
+            pipeline = self._pipeline(root, _FakeDiarizer())
+            original = pipeline._diarize
+
+            def spy(*args, **kwargs):  # noqa: ANN002, ANN003, ANN202
+                order.append("diarization")
+                return original(*args, **kwargs)
+
+            pipeline._diarize = spy
+            result = pipeline.run(
+                PipelineRequest(source=source, language="fr", diarization=True),
+                checkpoint=lambda partial: order.append(("checkpoint", len(partial["raw_segments"]), partial["metadata"]["partial"])),
+            )
+            self.assertEqual(order[0][0], "checkpoint")
+            self.assertGreater(order[0][1], 0)
+            self.assertTrue(order[0][2])
+            self.assertEqual(order[1], "diarization")
+            self.assertTrue(result["speakers"])
+
+    def test_speaker_separation_failure_keeps_the_transcript(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            source = root / "a.wav"
+            _write_wav(source, 15.0)
+            result = self._pipeline(root, _BrokenDiarizer()).run(
+                PipelineRequest(source=source, language="fr", diarization=True)
+            )
+            self.assertTrue(result["final_segments"])
+            self.assertEqual(result["speakers"], {})
+            self.assertIn("WinError 127", result["metadata"]["diarization_error"])
+            self.assertTrue(any("Relancer la séparation des voix" in w for w in result["metadata"]["warnings"]))
+
+    def test_rediarize_reuses_the_saved_transcript(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            source = root / "a.wav"
+            _write_wav(source, 15.0)
+            first = self._pipeline(root, _BrokenDiarizer()).run(PipelineRequest(source=source, language="fr", diarization=True))
+            from transcript_v13.domain.models import Segment
+
+            raw_segments = [Segment.from_dict(item) for item in first["raw_segments"]]
+            engine_calls = []
+            pipeline = self._pipeline(root, _FakeDiarizer())
+            pipeline.engine.transcribe_window = lambda *a, **k: engine_calls.append(1)  # type: ignore[method-assign]
+            second = pipeline.rediarize(
+                PipelineRequest(source=source, language="fr", diarization=True, num_speakers=2),
+                raw_segments,
+                metadata=first["metadata"],
+            )
+            self.assertEqual(engine_calls, [])
+            self.assertEqual(set(second["speakers"]), {"SPK01", "SPK02"})
+            self.assertNotIn("diarization_error", second["metadata"])
+            self.assertFalse(any("voix" in w for w in second["metadata"]["warnings"]))
+            self.assertEqual(second["raw_segments"], first["raw_segments"])
+
+    def test_rediarize_failure_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            source = root / "a.wav"
+            _write_wav(source, 7.0)
+            from transcript_v13.domain.models import Segment
+
+            with self.assertRaises(RuntimeError):
+                self._pipeline(root, _BrokenDiarizer()).rediarize(
+                    PipelineRequest(source=source, language="fr", diarization=True),
+                    [Segment(1.0, 2.0, "Bonjour.")],
+                )

@@ -24,6 +24,9 @@ class FakeWorker:
     def submit(self, job) -> None:
         self.submitted.append(job)
 
+    def rediarize(self, payload) -> None:
+        self.submitted.append(("rediarize", payload))
+
     def cancel(self, job_id: str) -> None:
         self.events.put({"type": "job_cancelled", "job_id": job_id})
 
@@ -153,6 +156,74 @@ class ControllerTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "changé"):
                     controller.start_queue()
                 self.assertEqual(len(controller.pending), 1)
+
+    def _controller_with_job(self, root: Path):
+        source = root / "a.wav"
+        source.write_bytes(b"RIFFfake")
+        controller = ApplicationController(resolve_paths({"TRANSCRIPTPRO_HOME": str(root / "runtime")}))
+        controller.config = AppConfig(language="fr", engine="openai-whisper", model="medium", diarization=True)
+        model = root / "medium.pt"
+        model.write_bytes(b"model")
+        controller.models = (ModelDescriptor("openai-whisper", "medium", model, ModelSource.OPENAI_CACHE),)
+        controller.add_files([source])
+        return controller, source
+
+    def test_checkpoint_is_saved_and_survives_a_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            controller, source = self._controller_with_job(Path(raw))
+            with patch("transcript_v13.application.controller.TranscriptionWorker", FakeWorker):
+                job = controller.start_queue()[0]
+                worker = controller._worker
+                raw_segment = {"start": 0.0, "end": 1.0, "text": "Bonjour.", "words": []}
+                worker.events.put({"type": "job_checkpoint", "job_id": job.id, "result": {
+                    "raw_segments": [raw_segment], "final_segments": [raw_segment], "source": str(source),
+                    "metadata": {"partial": True}}})
+                worker.events.put({"type": "job_failed", "job_id": job.id, "error": "boom"})
+                controller.poll()
+            self.assertEqual(controller.store.load_job(job.id).status.value, "error")
+            self.assertEqual(controller.store.load_result(job.id)["raw_segments"], [raw_segment])
+
+    def test_rediarize_keeps_previous_result_when_it_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            controller, source = self._controller_with_job(Path(raw))
+            segment = {"start": 0.0, "end": 1.0, "text": "Bonjour.", "words": []}
+            with patch("transcript_v13.application.controller.TranscriptionWorker", FakeWorker):
+                job = controller.start_queue()[0]
+                worker = controller._worker
+                worker.events.put({"type": "job_completed", "job_id": job.id, "result": {
+                    "raw_segments": [segment], "final_segments": [segment], "source": str(source),
+                    "corrected_segments": [segment], "metadata": {}}})
+                controller.poll()
+                self.assertTrue(controller.can_rediarize(job.id)[0])
+                controller.rediarize(job.id, speaker_count=3)
+                kind, payload = worker.submitted[-1]
+                self.assertEqual(kind, "rediarize")
+                self.assertEqual(payload["speaker_count"], 3)
+                self.assertEqual(payload["raw_segments"], [segment])
+                self.assertFalse(controller.can_rediarize(job.id)[0])
+                worker.events.put({"type": "job_failed", "job_id": job.id, "error": "boom"})
+                controller.poll()
+                self.assertEqual(controller.store.load_job(job.id).status.value, "completed")
+                self.assertEqual(controller.result(job.id)["corrected_segments"], [segment])
+                controller.rediarize(job.id)
+                worker.events.put({"type": "job_completed", "job_id": job.id, "result": {
+                    "raw_segments": [segment], "final_segments": [dict(segment, speaker_id="SPK01")],
+                    "source": str(source), "metadata": {}}})
+                controller.poll()
+                stored = controller.store.load_result(job.id)
+                self.assertNotIn("corrected_segments", stored)
+                self.assertEqual(stored["previous_corrected_segments"], [segment])
+
+    def test_rediarize_refused_without_raw_transcript_or_source(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            controller, source = self._controller_with_job(Path(raw))
+            with patch("transcript_v13.application.controller.TranscriptionWorker", FakeWorker):
+                job = controller.start_queue()[0]
+                controller._worker.events.put({"type": "job_completed", "job_id": job.id, "result": {"final_segments": []}})
+                controller.poll()
+            ok, reason = controller.can_rediarize(job.id)
+            self.assertFalse(ok)
+            self.assertIn("brute", reason)
 
 
 if __name__ == "__main__":
