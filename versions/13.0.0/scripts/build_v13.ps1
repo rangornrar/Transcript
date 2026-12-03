@@ -113,7 +113,8 @@ if ($Signer) {
 }
 if ($Installateur) {
     Etape "Installateur Inno Setup"
-    iscc packaging\transcript_v13.iss
+    $Version = (Select-String -Path (Join-Path $Root "pyproject.toml") -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+    iscc "/DAppVersion=$Version" packaging\transcript_v13.iss
     if ($LASTEXITCODE -ne 0) { throw "Échec d'Inno Setup" }
     if ($Signer) {
         Get-ChildItem dist\installer -Filter *.exe | ForEach-Object {

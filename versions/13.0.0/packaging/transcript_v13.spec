@@ -44,6 +44,8 @@ for package in (
 datas += collect_data_files("resemblyzer")
 datas += collect_data_files("reportlab")
 datas += collect_data_files("docx")
+# Source unique de la version (lue par transcript_v13.__init__ une fois figé).
+datas.append((str(ROOT / "pyproject.toml"), "."))
 
 # Bibliothèques qui lisent leur propre version via importlib.metadata.
 for distribution in (

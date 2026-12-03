@@ -2,7 +2,10 @@
 ; Prérequis : https://jrsoftware.org/isinfo.php (iscc dans le PATH).
 
 #define AppName "Transcript"
-#define AppVersion "13.0.2"
+; Version fournie par scripts\build_v13.ps1 (/DAppVersion=…), lue dans pyproject.toml.
+#ifndef AppVersion
+  #define AppVersion "0.0.0"
+#endif
 #define AppPublisher "Patrick"
 #define AppExe "Transcript.exe"
 

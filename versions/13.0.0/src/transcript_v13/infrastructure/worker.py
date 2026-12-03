@@ -262,7 +262,10 @@ def worker_process_main(commands: Any, events: Any, settings: WorkerSettings) ->
             )
         )
         chunks = ()
-        cancelled = lambda: state.shutdown.is_set() or state.cancelled(job_id)
+
+        def cancelled(job_id: str = job_id) -> bool:
+            return state.shutdown.is_set() or state.cancelled(job_id)
+
         if pipeline is not None:
             _run_pipeline_job(pipeline, selection, command, events, cancelled)
             _finish_job(state, job_id)

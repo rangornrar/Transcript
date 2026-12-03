@@ -12,7 +12,7 @@ from typing import Any, Callable, Sequence
 import logging
 import time
 
-from ..domain.models import Segment, WordToken
+from ..domain.models import FLAG_LOOP, FLAG_LOW_CONFIDENCE, FLAG_RETRY, FLAG_SECOND_PASS, Segment, WordToken
 from .asr import ASRSegment, TranscriptionCancelled, WindowTranscript
 from .audio import cleanup_prepared, load_pcm16_wav, prepare_full_audio
 from .decoding import DecodingProfile, profile_for
@@ -34,8 +34,6 @@ from .vad import SAMPLE_RATE, DecodeWindow, coverage, detect_speech, pack_window
 LOGGER = logging.getLogger("transcript.pipeline")
 StageProgress = Callable[[str, float, str], None]
 CancelCheck = Callable[[], bool]
-
-from ..domain.models import FLAG_LOOP, FLAG_LOW_CONFIDENCE, FLAG_RETRY, FLAG_SECOND_PASS
 
 
 @dataclass(frozen=True, slots=True)

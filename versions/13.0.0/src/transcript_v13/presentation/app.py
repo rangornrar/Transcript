@@ -13,6 +13,7 @@ import sys
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
+from .. import __version__
 from ..application.controller import ApplicationController
 from ..bundle import activate_bundled_tools
 from ..infrastructure.microphone import MicrophoneConfig, MicrophoneRecorder, MicrophoneUnavailable
@@ -642,7 +643,7 @@ def main() -> int:
     activate_bundled_tools()
     application = QApplication(sys.argv)
     application.setApplicationName("Transcript")
-    application.setApplicationVersion("13.0.1")
+    application.setApplicationVersion(__version__)
     controller = ApplicationController(resolve_paths())
     apply_theme(application, controller.config.theme)
     window = MainWindow()

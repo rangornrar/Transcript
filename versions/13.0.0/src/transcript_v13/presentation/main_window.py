@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import __version__
 from . import icons
 from .review_editor import ReviewEditor
 from .theme import COLORS, SIDEBAR
@@ -536,7 +537,7 @@ class MainWindow(QMainWindow):
         names = QVBoxLayout()
         names.setSpacing(0)
         names.addWidget(label("Transcript", "brandName"))
-        names.addWidget(label("Version 13.0.1", "brandVersion"))
+        names.addWidget(label(f"Version {__version__}", "brandVersion"))
         brand.addWidget(mark)
         brand.addLayout(names, 1)
         layout.addLayout(brand)
@@ -1129,7 +1130,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(
             _section(
                 "À propos",
-                "Transcript 13 · traitement 100 % local.",
+                f"Transcript {__version__} · traitement 100 % local.",
                 [
                     (
                         "Composants tiers",

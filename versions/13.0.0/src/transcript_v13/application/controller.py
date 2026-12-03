@@ -80,7 +80,6 @@ class ApplicationController:
     def preflight(self) -> tuple[bool, str]:
         if not self.pending:
             return False, "Ajoutez au moins un fichier audio ou vidéo."
-        engine = self.config.engine
         model = self.config.model
         if self._selected_descriptor() is None:
             return (
